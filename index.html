@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mahjong</title>
+<meta name="claude:search" content="An ad-free mahjong solitaire game: tap matching pairs of free tiles to clear a stacked layout. Ivory tiles with dots, bamboo, characters, winds, dragons, flowers and seasons sit on green felt. Four layouts from easy to classic, with hints, undo and a shuffle when no matches are left. Works offline and can be added to a phone's home screen like an app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mahjong">
+<meta name="application-name" content="Mahjong">
+<meta name="theme-color" content="#174a2f">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<style>
+/*
+VOICE   a calm table game: quiet, warm, no clutter
+IDEA    a felt-covered games table with a stack of ivory and jade tiles
+PICTURE the board itself fills the screen, nothing drawn beside it
+COLOUR  felt green field, ivory tiles with jade backs, gold for picks and hints
+TYPE    system sans for controls, old-style serif for the few headings
+LAYOUT  status line on top, board in the middle, three big buttons under the thumb; side rail when a phone is sideways
+*/
+:root{color-scheme:dark;--felt:#1d5d38;--ink:#f6eed8;--ivory:#fbf6e8;--jade:#2f7d52;--gold:#ffcf4a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;
+  background:
+    url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E"),
+    radial-gradient(120% 90% at 50% 42%,#2c7d4c 0%,#1f6139 48%,#123f26 100%);
+  background-color:#174a2f}
+#app{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"hud" "board" "controls";
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#hud{grid-area:hud;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px 4px;font-size:15px}
+#hud-name{font:600 18px/1.2 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;letter-spacing:.2px}
+#hud .counts{display:flex;gap:14px;color:rgba(246,238,216,.78);font-variant-numeric:tabular-nums;white-space:nowrap}
+#board{grid-area:board;position:relative;overflow:hidden;touch-action:none}
+#controls{grid-area:controls;display:flex;justify-content:center;gap:12px;padding:6px 16px 12px}
+#controls button{flex:1 1 0;max-width:132px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  background:rgba(255,248,230,.09);color:var(--ink);border:1px solid rgba(255,248,230,.22);border-radius:16px;font-family:inherit;font-weight:600;font-size:13px;line-height:1;
+  transition:transform .12s,background .2s,opacity .2s;cursor:pointer}
+#controls button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#controls button:active{transform:scale(.95);background:rgba(255,248,230,.18)}
+#controls button:disabled{opacity:.38}
+#controls button:focus-visible,.sheet button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (orientation:landscape) and (max-height:560px){
+  #app{grid-template-columns:minmax(0,1fr) 124px;grid-template-rows:auto minmax(0,1fr);grid-template-areas:"board hud" "board controls"}
+  #hud{flex-direction:column;align-items:stretch;justify-content:flex-start;padding:12px 10px 4px;gap:6px;text-align:center}
+  #hud-name{font-size:16px}
+  #hud .counts{flex-direction:column;gap:2px;font-size:14px}
+  #controls{flex-direction:column;justify-content:center;padding:6px 10px 10px;gap:10px}
+  #controls button{max-width:none;flex:0 0 auto;min-height:56px}
+}
+
+/* tiles */
+.tile{position:absolute;width:var(--w);height:var(--h);border-radius:var(--r);cursor:pointer;
+  background:var(--face) center/90% 90% no-repeat,linear-gradient(150deg,#fffdf6 0%,#f7efda 55%,#ebdfbf 100%);
+  box-shadow:inset 0 0 0 1px rgba(126,100,52,.32),inset 1px 1px 0 1px rgba(255,255,255,.7),
+    calc(var(--d)*.5) calc(var(--d)*.5) 0 #dccfa9,var(--d) var(--d) 0 var(--jade),
+    calc(var(--d) + 1px) calc(var(--d) + 2px) calc(var(--d)*1.3) rgba(0,0,0,.42);
+  transition:transform .16s ease,opacity .24s ease}
+.tile::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;transition:background .18s,box-shadow .18s}
+.tile.blocked::after{background:rgba(70,52,12,.15)}
+.tile.sel{transform:translate(-1px,-4px)}
+.tile.sel::after{background:rgba(255,200,40,.36);box-shadow:inset 0 0 0 2px #d99a0b}
+.tile.hint::before{content:"";position:absolute;inset:-3px;border-radius:calc(var(--r) + 3px);pointer-events:none;
+  box-shadow:0 0 0 3px var(--gold),0 0 16px 5px rgba(255,207,74,.75);animation:pulse .7s ease-in-out infinite alternate}
+.tile.out{transform:scale(1.14) translateY(-12%);opacity:0;pointer-events:none}
+.tile.gone{display:none}
+.tile.back{animation:back .3s ease-out}
+.tile.deal{animation:deal .5s cubic-bezier(.2,.8,.3,1.15) both}
+.tile.nope{animation:nope .32s}
+#board.mixing .tile{opacity:0;transform:scale(.8) rotate(-4deg)}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:99999;transform:translate(-50%,12px);max-width:min(92vw,420px);padding:10px 16px;border-radius:14px;background:rgba(10,30,18,.92);color:var(--ink);font-size:14px;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@keyframes pulse{from{opacity:.55}to{opacity:1}}
+@keyframes back{from{opacity:0;transform:scale(1.12) translateY(-10%)}to{opacity:1;transform:none}}
+@keyframes deal{from{opacity:0;transform:translateY(-40px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes nope{0%,100%{transform:none}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+
+/* sheets */
+#overlay{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  background:rgba(4,22,12,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .2s}
+#overlay[hidden]{display:none}
+#overlay.show{opacity:1}
+.sheet{width:min(460px,100%);max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  background:var(--ivory);color:#1f2b23;border-radius:22px;padding:22px 20px 20px;box-shadow:0 24px 60px rgba(0,0,0,.45);
+  transform:translateY(14px) scale(.98);transition:transform .22s cubic-bezier(.2,.8,.3,1)}
+#overlay.show .sheet{transform:none}
+.sheet h2{margin:0 0 6px;font:600 26px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:#163d27;text-wrap:balance}
+.sheet .lede{margin:0 0 16px;font-size:15px;color:#46524a}
+.picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:360px){.picks{grid-template-columns:minmax(0,1fr)}}
+.pick{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px;border-radius:16px;border:1.5px solid #ddd2b4;background:#fffdf7;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:transform .12s,border-color .2s}
+.pick:active{transform:scale(.97)}
+.pick.current{border-color:var(--jade)}
+.pick .pv{display:grid;place-items:center;height:84px;border-radius:10px;background:radial-gradient(120% 100% at 50% 40%,#2a7849,#185232)}
+.pick .pv svg{width:86%;height:76px}
+.pick .pv rect{fill:#f7efd9;stroke:#2f7d52;stroke-width:.22}
+.pick .pt{display:flex;flex-direction:column}
+.pick b{font-size:17px;color:#163d27}
+.pick small{font-size:13px;color:#5d6a61}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.row button{flex:1 1 120px;min-height:50px;border-radius:14px;border:1.5px solid #cfc3a2;background:#fffdf7;color:#163d27;font-family:inherit;font-weight:600;font-size:16px;line-height:1.1;cursor:pointer;padding:0 14px}
+.row button.primary{background:#1f6b42;border-color:#1f6b42;color:#fff}
+.row button.ghost{background:transparent;border-color:transparent;color:#46524a}
+.row button:active{transform:scale(.97)}
+.trophy{display:flex;justify-content:center;gap:8px;margin:4px 0 14px}
+.trophy span{width:46px;height:60px;border-radius:8px;display:block;
+  background:var(--face) center/90% 90% no-repeat,linear-gradient(150deg,#fffdf6,#ebdfbf);
+  box-shadow:inset 0 0 0 1px rgba(126,100,52,.32),3px 3px 0 #2f7d52,4px 6px 8px rgba(0,0,0,.25);animation:pop .55s cubic-bezier(.2,.8,.3,1.4) both}
+.trophy .t2{animation-delay:.08s;transform:translateY(-6px)}.trophy .t3{animation-delay:.16s}
+@keyframes pop{from{opacity:0;transform:translateY(20px) scale(.6)}}
+@media (prefers-reduced-motion:reduce){
+  .tile,.tile.sel,.sheet,#overlay{transition:none}
+  .tile.deal,.tile.back,.tile.nope,.trophy span,.tile.hint::before{animation:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <span id="hud-name">Mahjong</span>
+    <span class="counts"><span id="hud-tiles"></span><span id="hud-moves"></span></span>
+  </header>
+  <main id="board" aria-label="Tile board"></main>
+  <nav id="controls">
+    <button id="btn-new" type="button"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="11" height="15" rx="2"/><path d="M9 21h9a2 2 0 0 0 2-2V8"/></svg>New</button>
+    <button id="btn-undo" type="button"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
+    <button id="btn-hint" type="button"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Hint</button>
+  </nav>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="overlay" hidden><div id="sheet" class="sheet scrolls" role="dialog" aria-modal="true"></div></div>
+<script src="engine.js"></script>
+<script src="faces.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
