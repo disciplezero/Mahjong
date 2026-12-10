@@ -1,5 +1,5 @@
 /* Keeps every file of the game on the device so it opens with no connection. */
-const CACHE = 'mahjong-v1';
+const CACHE = 'mahjong-v2';
 const FILES = [
   './', './index.html', './engine.js', './faces.js', './app.js', './manifest.webmanifest',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',
@@ -7,7 +7,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {

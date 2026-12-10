@@ -348,7 +348,15 @@
 
   // Offline: cache every file so the game opens with no connection.
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* not allowed here */ }
+    try {
+      // When a newer version installs, reload once so it shows straight away.
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !reloaded) { reloaded = true; location.reload(); }
+      });
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    } catch (e) { /* not allowed here */ }
   }
 
   window.__mj = { get state() { return G; }, tap, undo, hint, doShuffle, newGame, fit, refresh, get layout() { return layout; } };
