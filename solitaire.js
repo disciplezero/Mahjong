@@ -554,7 +554,7 @@
     pickN = settings.n;
     openSheet(`
       <h2>New game</h2>
-      <p class="lede">Build each suit up from ace to king. In the columns, stack cards down in alternating colours; only a king goes in an empty column. Tap a card to move it, or drag it.</p>
+      <p class="lede">Build each suit up from ace to king. In the columns, stack cards down in alternating colours; only a king goes in an empty column. Tap a card to pick it up, then tap where it goes. You can also drag it.</p>
       <div class="seg" role="radiogroup" aria-label="Cards per draw">
         <button data-n="1" role="radio"><b>Draw one</b><small>Easier</small></button>
         <button data-n="3" role="radio"><b>Draw three</b><small>Classic</small></button>
