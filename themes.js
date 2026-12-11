@@ -212,9 +212,10 @@
     if (tp) return;
     tp = document.createElement('div');
     tp.className = 'tp-overlay';
-    tp.innerHTML = '<div class="tp-sheet scrolls" role="dialog" aria-modal="true" aria-label="Theme"><h2>Theme</h2>' +
-      '<p class="lede">Changes the look of both games. Games in progress stay as they are.</p>' +
-      pickerHTML(root.MJFaces) + '<button type="button" class="done">Done</button></div>';
+    tp.innerHTML = '<div class="tp-sheet" role="dialog" aria-modal="true" aria-label="Theme"><div class="tp-head"><h2>Theme</h2>' +
+      '<p class="lede">Changes the look of both games. A game you are playing keeps going in the new look.</p></div>' +
+      '<div class="tp-list scrolls">' + pickerHTML(root.MJFaces) + '</div>' +
+      '<div class="tp-foot"><button type="button" class="done">Done</button></div></div>';
     document.body.appendChild(tp);
     requestAnimationFrame(function () { if (tp) tp.classList.add('show'); });
     tp.addEventListener('click', function (e) {

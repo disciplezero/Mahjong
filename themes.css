@@ -86,14 +86,22 @@ button:focus-visible,.home:focus-visible,#controls button:focus-visible,.sheet b
 .theme-btn small{flex:0 0 auto;font-size:14px;color:var(--ink-dim)}
 @media (orientation:landscape) and (max-height:560px){.theme-btn{width:min(720px,100%);min-height:46px}}
 
+/* the games' own sheets: fit inside the safe area, buttons stay in view while the rest scrolls */
+#overlay:not([hidden]){display:flex;align-items:center;justify-content:center;padding-top:calc(env(safe-area-inset-top) + 12px);padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}
+#overlay .sheet{flex:0 1 auto;max-height:100%}
+#overlay .sheet>.row:last-child{position:sticky;bottom:0;z-index:2;margin:16px -20px -20px;padding:12px 20px 20px;background:var(--sheet-bg);box-shadow:0 -1px 0 var(--pick-line)}
+
 /* the theme sheet, usable from any page */
-.tp-overlay{position:fixed;inset:0;z-index:200000;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+.tp-overlay{position:fixed;inset:0;z-index:200000;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 12px) max(16px,env(safe-area-inset-left));
   background:var(--scrim);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .2s}
 .tp-overlay.show{opacity:1}
-.tp-sheet{width:min(460px,100%);max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--sheet-bg);color:var(--sheet-ink);border-radius:22px;padding:22px 18px 18px;box-shadow:0 24px 60px rgba(0,0,0,.45);transform:translateY(14px) scale(.98);transition:transform .22s cubic-bezier(.2,.8,.3,1)}
+.tp-sheet{width:min(460px,100%);max-height:100%;flex:0 1 auto;display:flex;flex-direction:column;overflow:hidden;background:var(--sheet-bg);color:var(--sheet-ink);border-radius:22px;padding:0;box-shadow:0 24px 60px rgba(0,0,0,.45);transform:translateY(14px) scale(.98);transition:transform .22s cubic-bezier(.2,.8,.3,1)}
 .tp-overlay.show .tp-sheet{transform:none}
 .tp-sheet h2{margin:0 0 6px;font:600 26px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:var(--sheet-head)}
 .tp-sheet .lede{margin:0 0 14px;font-size:15px;color:var(--sheet-dim)}
-.tp-sheet .done{display:block;width:100%;margin-top:14px;min-height:50px;border-radius:14px;border:0;background:var(--primary);color:var(--primary-ink);font:600 16px/1 inherit;font-family:inherit;cursor:pointer}
+.tp-head{flex:none;padding:22px 18px 0}
+.tp-list{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 18px 14px}
+.tp-foot{flex:none;padding:12px 18px 18px;box-shadow:0 -1px 0 var(--pick-line),0 -10px 16px -12px rgba(0,0,0,.25)}
+.tp-sheet .done{display:block;width:100%;margin:0;min-height:50px;border-radius:14px;border:0;background:var(--primary);color:var(--primary-ink);font:600 16px/1 inherit;font-family:inherit;cursor:pointer}
 .tp-sheet .done:active{transform:scale(.98)}
 @media (prefers-reduced-motion:reduce){.tp-overlay,.tp-sheet{transition:none}}
