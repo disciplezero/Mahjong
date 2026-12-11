@@ -320,6 +320,7 @@
     if (!e.target.closest('.tile') && sel >= 0) select(-1);
   });
   $('#btn-new').addEventListener('click', () => showPicker(true));
+  $('#btn-home').addEventListener('click', () => { save(); location.href = './'; });
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-hint').addEventListener('click', hint);
   document.addEventListener('keydown', e => {

@@ -1,7 +1,7 @@
 {
   "name": "Mahjong",
   "short_name": "Mahjong",
-  "description": "Ad-free mahjong solitaire that works offline.",
+  "description": "Ad-free mahjong and solitaire that work offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
