@@ -42,19 +42,21 @@
   }
 
   // Card is 100 x 140. The rank and a small suit sit in the top strip so they show when cards overlap.
-  function faceSVG(card) {
+  // pal (optional, from the theme): { face, red, black, courtR, courtB }
+  function faceSVG(card, pal) {
+    const P = pal || {};
     const s = (card / 13) | 0, r = card % 13 + 1;
-    const col = s === 1 || s === 2 ? RED : BLACK;
+    const col = s === 1 || s === 2 ? (P.red || RED) : (P.black || BLACK);
     const label = RANKS[r];
     const fs = label.length > 1 ? 31 : 36;
     let body = '';
     if (r === 1) body = suitSVG(s, 22, 52, 56, col) + `<circle cx="50" cy="80" r="40" fill="none" stroke="${col}" stroke-opacity=".18" stroke-width="2"/>`;
     else if (r > 10) {
-      body = `<rect x="14" y="44" width="72" height="88" rx="9" fill="${s === 1 || s === 2 ? '#fbeee6' : '#eef0f2'}" stroke="${col}" stroke-opacity=".35" stroke-width="1.5"/>
+      body = `<rect x="14" y="44" width="72" height="88" rx="9" fill="${s === 1 || s === 2 ? (P.courtR || '#fbeee6') : (P.courtB || '#eef0f2')}" stroke="${col}" stroke-opacity=".35" stroke-width="1.5"/>
         <g transform="translate(5 13) scale(.9)">${emblem(r, col)}</g>` + suitSVG(s, 37, 104, 26, col);
     } else body = suitSVG(s, 26, 56, 48, col);
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140">
-      <rect x="0" y="0" width="100" height="140" rx="9" fill="#fffdf8"/>
+      <rect x="0" y="0" width="100" height="140" rx="9" fill="${P.face || '#fffdf8'}"/>
       <text x="7" y="35" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="${fs}" fill="${col}" letter-spacing="${label.length > 1 ? -2 : 0}">${label}</text>
       ${suitSVG(s, 66, 8, 27, col)}
       ${body}
@@ -79,8 +81,8 @@
     </svg>`;
   }
 
-  function slotSuitSVG(s) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140">${suitSVG(s, 25, 45, 50, 'rgba(255,248,230,.28)')}</svg>`;
+  function slotSuitSVG(s, color) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140">${suitSVG(s, 25, 45, 50, color || 'rgba(255,248,230,.28)')}</svg>`;
   }
 
   const url = svg => `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace(/\s+/g, ' '))}")`;

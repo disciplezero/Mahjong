@@ -1,8 +1,9 @@
 /* Keeps every file of the game on the device so it opens with no connection. */
-const CACHE = 'mahjong-v4';
+const CACHE = 'mahjong-v5';
 const FILES = [
   './', './index.html', './mahjong.html', './engine.js', './faces.js', './app.js',
   './solitaire.html', './solitaire-engine.js', './solitaire-deals.js', './cards.js', './solitaire.js',
+  './themes.css', './themes.js',
   './manifest.webmanifest',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',
   './icons/icon-maskable-512.png', './icons/favicon-64.png'

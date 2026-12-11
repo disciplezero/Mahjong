@@ -1,7 +1,9 @@
 /* Tile face artwork, drawn as small SVG images. */
 (function (root) {
   'use strict';
-  const C = { red: '#b3302a', green: '#17704a', blue: '#1d4c8c', navy: '#1b2550', cream: '#fbf6e8', gold: '#c88a14' };
+  // Ink colours. A theme can pass its own set to faceSVG(face, palette).
+  const DEFAULT = { red: '#b3302a', green: '#17704a', blue: '#1d4c8c', navy: '#1b2550', cream: '#fbf6e8', gold: '#c88a14', dkR: '#7d1d18', dkG: '#0d4a30', leaf: '#3e9b52' };
+  let C = DEFAULT;
   const CJK = "'Songti SC','STSong','Hiragino Mincho ProN','Noto Serif CJK SC','Noto Sans CJK SC','PingFang SC','WenQuanYi Zen Hei',serif";
   const SANS = "-apple-system,'Helvetica Neue',Helvetica,Arial,sans-serif";
 
@@ -41,7 +43,7 @@
 
   function stick(x, y, len, c, w) {
     w = w || 7;
-    const top = y - len / 2, dark = c === C.red ? '#7d1d18' : '#0d4a30';
+    const top = y - len / 2, dark = c === C.red ? C.dkR : C.dkG;
     return `<rect x="${x - w / 2}" y="${top}" width="${w}" height="${len}" rx="${w / 2}" fill="${c}"/>` +
       `<rect x="${x - 0.8}" y="${top + 2}" width="1.6" height="${len - 4}" rx="0.8" fill="#ffffff" opacity="0.35"/>` +
       `<rect x="${x - w / 2 - 1}" y="${y - 1.2}" width="${w + 2}" height="2.4" rx="1.2" fill="${dark}"/>` +
@@ -54,7 +56,7 @@
     const L = {
       1: () => {
         let s = stick(30, 46, 54, G, 8);
-        s += `<rect x="25" y="${30.8}" width="10" height="2.4" rx="1.2" fill="#0d4a30"/><rect x="25" y="${59.8}" width="10" height="2.4" rx="1.2" fill="#0d4a30"/>`;
+        s += `<rect x="25" y="${30.8}" width="10" height="2.4" rx="1.2" fill="${C.dkG}"/><rect x="25" y="${59.8}" width="10" height="2.4" rx="1.2" fill="${C.dkG}"/>`;
         s += `<path d="M34 32 C46 24 52 28 53 20 C45 22 40 24 34 32 Z" fill="${G}"/>`;
         s += `<path d="M26 58 C14 50 8 54 7 46 C15 48 20 50 26 58 Z" fill="${G}"/>`;
         s += `<circle cx="45" cy="64" r="4.5" fill="${R}"/><circle cx="43.6" cy="62.6" r="1.3" fill="#fff" opacity=".6"/>`;
@@ -93,13 +95,13 @@
     }
     return s + `<circle cx="${cx}" cy="${cy}" r="${Math.max(2.5, rx * 0.7)}" fill="${center}"/>`;
   }
-  const stem = `<path d="M30 52 C30 60 28 66 26 74" stroke="${C.green}" stroke-width="2.4" fill="none" stroke-linecap="round"/>` +
+  const stem = () => `<path d="M30 52 C30 60 28 66 26 74" stroke="${C.green}" stroke-width="2.4" fill="none" stroke-linecap="round"/>` +
     `<path d="M28.5 64 C20 62 16 56 15 52 C22 53 26 57 28.5 64 Z" fill="${C.green}"/><path d="M29.5 60 C37 59 42 54 44 50 C37 50 32 54 29.5 60 Z" fill="${C.green}"/>`;
 
   const FLOWERS = {
-    F1: () => stem + flower(30, 38, 5, 6.5, 7.5, '#e07a9a', '#f2c94c'),
-    F2: () => stem + flower(30, 38, 3, 4.5, 11, '#8e5bb5', '#f2c94c') + flower(30, 38, 3, 2.5, 6, '#c9a6e6', '#8e5bb5').replace(/rotate\((\d+)/g, (m, a) => 'rotate(' + (+a + 60)),
-    F3: () => stem + flower(30, 38, 14, 2.4, 10, '#e0a51c', '#a8590c'),
+    F1: () => stem() + flower(30, 38, 5, 6.5, 7.5, '#e07a9a', '#f2c94c'),
+    F2: () => stem() + flower(30, 38, 3, 4.5, 11, '#8e5bb5', '#f2c94c') + flower(30, 38, 3, 2.5, 6, '#c9a6e6', '#8e5bb5').replace(/rotate\((\d+)/g, (m, a) => 'rotate(' + (+a + 60)),
+    F3: () => stem() + flower(30, 38, 14, 2.4, 10, '#e0a51c', '#a8590c'),
     F4: () => `<path d="M10 70 Q20 66 30 70 T50 70" stroke="${C.blue}" stroke-width="2" fill="none"/>` +
       `<path d="M17 62 C22 66 38 66 43 62 C38 60 22 60 17 62 Z" fill="${C.green}"/>` +
       flower(30, 46, 6, 5, 11, '#e36d6d', '#f6d36b').replace(/<ellipse/g, '<ellipse opacity="0.92"')
@@ -107,7 +109,7 @@
 
   const SEASONS = {
     X1: () => `<path d="M30 74 L30 46" stroke="${C.green}" stroke-width="2.6" stroke-linecap="round"/>` +
-      `<path d="M30 50 C18 50 12 40 12 30 C24 30 30 38 30 50 Z" fill="#3e9b52"/><path d="M30 46 C40 44 46 34 46 24 C36 26 30 34 30 46 Z" fill="${C.green}"/>` +
+      `<path d="M30 50 C18 50 12 40 12 30 C24 30 30 38 30 50 Z" fill="${C.leaf}"/><path d="M30 46 C40 44 46 34 46 24 C36 26 30 34 30 46 Z" fill="${C.green}"/>` +
       `<circle cx="30" cy="22" r="5" fill="#f0a3b8"/><circle cx="30" cy="22" r="2" fill="#f2c94c"/>`,
     X2: () => {
       let s = '';
@@ -125,7 +127,8 @@
     }
   };
 
-  function faceSVG(face) {
+  function faceSVG(face, palette) {
+    C = palette ? Object.assign({}, DEFAULT, palette) : DEFAULT;
     const s = face[0], n = +face.slice(1);
     if (s === 'p') return dots(n);
     if (s === 's') return bamboo(n);
@@ -143,7 +146,7 @@
   for (const s of ['p', 's', 'm']) for (let n = 1; n <= 9; n++) ALL_FACES.push(s + n);
   ALL_FACES.push('wE', 'wS', 'wW', 'wN', 'jR', 'jG', 'jW', 'F1', 'F2', 'F3', 'F4', 'X1', 'X2', 'X3', 'X4');
 
-  const api = { faceSVG, ALL_FACES };
+  const api = { faceSVG, ALL_FACES, DEFAULT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MJFaces = api;
 })(typeof self !== 'undefined' ? self : this);

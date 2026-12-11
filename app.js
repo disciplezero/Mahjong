@@ -9,13 +9,18 @@
   const RATIO = 1.3, DEPTH = 0.11;
 
   // Tile art: one CSS class per face, each an SVG image.
-  (function injectFaces() {
+  // Faces are coloured by the chosen theme (themes.js), and redrawn when it changes.
+  const faceStyle = document.createElement('style'); document.head.appendChild(faceStyle);
+  function injectFaces() {
+    if (window.Themes) { faceStyle.textContent = window.Themes.faceCSS(FACES); return; }
     let css = '';
     for (const f of FACES.ALL_FACES) {
       css += `.f-${f}{--face:url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(FACES.faceSVG(f))}")}\n`;
     }
-    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-  })();
+    faceStyle.textContent = css;
+  }
+  injectFaces();
+  document.addEventListener('themechange', injectFaces);
 
   const store = {
     get() { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return null; } },
@@ -253,7 +258,7 @@
       <h2>New game</h2>
       <p class="lede">Tap two matching tiles to clear them. A tile can be picked when nothing sits on it and its left or right side is open. Any flower matches any flower, and any season matches any season.</p>
       <div class="picks">${items}</div>
-      ${canCancel ? '<div class="row"><button class="ghost" data-act="close">Keep playing</button></div>' : ''}`, canCancel);
+      <div class="row">${canCancel ? '<button class="ghost" data-act="close">Keep playing</button>' : ''}<button class="ghost" data-theme-open>Change theme</button></div>`, canCancel);
   }
 
   function showStuck() {

@@ -10,12 +10,18 @@
   const HIST_MAX = 300;
 
   // ---------- art ----------
-  (function injectArt() {
+  // Card faces follow the chosen theme; the back comes from themes.css.
+  const cardPal = () => (window.Themes && window.Themes.cardPalette()) || null;
+  const artStyle = document.createElement('style'); document.head.appendChild(artStyle);
+  function injectArt() {
+    const P = cardPal();
     let css = `:root{--back:${ART.url(ART.backSVG())}}\n`;
-    for (let c = 0; c < 52; c++) css += `.c${c} .fc{background-image:${ART.url(ART.faceSVG(c))}}\n`;
-    for (let s = 0; s < 4; s++) css += `.slot.f${s}{background-image:${ART.url(ART.slotSuitSVG(s))}}\n`;
-    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-  })();
+    for (let c = 0; c < 52; c++) css += `.c${c} .fc{background-image:${ART.url(ART.faceSVG(c, P))}}\n`;
+    for (let s = 0; s < 4; s++) css += `.slot.f${s}{background-image:${ART.url(ART.slotSuitSVG(s, P && P.slot))}}\n`;
+    artStyle.textContent = css;
+  }
+  injectArt();
+  document.addEventListener('themechange', injectArt);
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } };
@@ -525,6 +531,7 @@
       <div class="row">
         <button class="primary" data-act="deal">Deal</button>
         ${canCancel ? '<button class="ghost" data-act="close">Keep playing</button>' : ''}
+        <button class="ghost" data-theme-open>Change theme</button>
       </div>`, canCancel);
     markSeg();
   }
@@ -534,7 +541,7 @@
   }
 
   function showWin() {
-    const fan = [12, 25, 38, 51].map(c => `<span style="background-image:${ART.url(ART.faceSVG(c))}"></span>`).join('');
+    const fan = [12, 25, 38, 51].map(c => `<span style="background-image:${ART.url(ART.faceSVG(c, cardPal()))}"></span>`).join('');
     openSheet(`
       <div class="fan" aria-hidden="true">${fan}</div>
       <h2>You won!</h2>
