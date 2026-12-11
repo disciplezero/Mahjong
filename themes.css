@@ -89,7 +89,8 @@ button:focus-visible,.home:focus-visible,#controls button:focus-visible,.sheet b
 /* the games' own sheets: fit inside the safe area, buttons stay in view while the rest scrolls */
 #overlay:not([hidden]){display:flex;align-items:center;justify-content:center;padding-top:calc(env(safe-area-inset-top) + 12px);padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}
 #overlay .sheet{flex:0 1 auto;max-height:100%}
-#overlay .sheet>.row:last-child{position:sticky;bottom:0;z-index:2;margin:16px -20px -20px;padding:12px 20px 20px;background:var(--sheet-bg);box-shadow:0 -1px 0 var(--pick-line)}
+#overlay .sheet:has(>.row:last-child){padding-bottom:0}
+#overlay .sheet>.row:last-child{position:sticky;bottom:0;z-index:2;margin:16px -20px 0;padding:12px 20px 20px;background:var(--sheet-bg);box-shadow:0 -1px 0 var(--pick-line)}
 
 /* the theme sheet, usable from any page */
 .tp-overlay{position:fixed;inset:0;z-index:200000;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 12px) max(16px,env(safe-area-inset-left));
