@@ -502,7 +502,7 @@
     overlay.hidden = false;
     overlay.dataset.dismiss = dismissable ? '1' : '';
     requestAnimationFrame(() => overlay.classList.add('show'));
-    const first = sheet.querySelector('button.primary, button');
+    const first = sheet.querySelector('button.primary') || sheet.querySelector('button');
     if (first) try { first.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
   }
   function closeSheet() { overlay.classList.remove('show'); overlay.hidden = true; sheet.textContent = ''; }

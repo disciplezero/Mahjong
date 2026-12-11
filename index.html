@@ -89,7 +89,7 @@ h1{margin:0;font:600 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Geo
   });
   // Solitaire: a fan of four cards.
   const sol = document.getElementById('art-sol');
-  [[12, -18], [25, -6], [37, 6], [51, 18]].forEach(([c, rot], k) => {
+  [[12, -18], [25, -6], [38, 6], [51, 18]].forEach(([c, rot], k) => {
     const el = document.createElement('span');
     el.className = 'card k' + k;
     el.style.left = `calc(50% - 28px + ${(k - 1.5) * 26}px)`;
