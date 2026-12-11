@@ -66,6 +66,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .card.drag .fc{box-shadow:0 0 0 .5px rgba(60,44,20,.35),0 10px 22px rgba(0,0,0,.4)}
 .card .fc::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;transition:box-shadow .2s}
 .card.hint .fc::after,.slot.hint,.card.hintbk .bk{box-shadow:0 0 0 3px var(--gold),0 0 14px 4px rgba(255,207,74,.75);animation:pulse .7s ease-in-out infinite alternate}
+.card.sel .fc::after{background:rgba(255,214,90,.2);box-shadow:inset 0 0 0 2px #e3a80c,0 0 0 2px #e3a80c,0 0 10px 2px rgba(255,200,60,.55)}
 .card.nope{animation:nope .32s}
 .card.hop .fc{animation:hop .6s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes pulse{from{opacity:.6}to{opacity:1}}

@@ -33,7 +33,8 @@
 
   const layoutById = id => MJ.LAYOUTS.find(l => l.id === id) || MJ.LAYOUTS[0];
 
-  function save() { store.set(G); }
+  let quitting = false;
+  function save() { if (!quitting) store.set(G); }
 
   function newGame(layoutId) {
     layout = layoutById(layoutId); geo = MJ.geometry(layout);
@@ -325,7 +326,12 @@
     if (!e.target.closest('.tile') && sel >= 0) select(-1);
   });
   $('#btn-new').addEventListener('click', () => showPicker(true));
-  $('#btn-home').addEventListener('click', () => { save(); location.href = './'; });
+  // The home button quits: the game is dropped, not kept.
+  $('#btn-home').addEventListener('click', () => {
+    quitting = true;
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* private mode */ }
+    location.href = './';
+  });
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-hint').addEventListener('click', hint);
   document.addEventListener('keydown', e => {

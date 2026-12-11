@@ -31,16 +31,18 @@
   let G = null;          // { s, n, seed, v, moves, time, hist:[{s,moves}], won }
   let plan = null;       // a known winning line from the current position
   let geo = null, busy = false, hintTimer = 0;
+  let sel = null;        // the selected card (with any cards on top of it), waiting for a tap to place it
+  let quitting = false;
   const cardEls = [], zTimers = [];
   const lastPos = [];
 
   // ---------- table ----------
   const slots = {};
   function makeSlot(cls, html) { const d = document.createElement('div'); d.className = 'slot ' + cls; if (html) d.innerHTML = html; board.appendChild(d); return d; }
-  for (let s = 0; s < 4; s++) slots['f' + s] = makeSlot('found f' + s);
+  for (let s = 0; s < 4; s++) { slots['f' + s] = makeSlot('found f' + s); slots['f' + s].dataset.f = s; }
   slots.stock = makeSlot('stock', '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>');
   slots.waste = makeSlot('waste'); slots.waste.style.visibility = 'hidden';
-  for (let i = 0; i < 7; i++) slots['t' + i] = makeSlot('tab');
+  for (let i = 0; i < 7; i++) { slots['t' + i] = makeSlot('tab'); slots['t' + i].dataset.t = i; }
   for (let c = 0; c < 52; c++) {
     const el = document.createElement('div');
     el.className = 'card down c' + c; el.dataset.c = c;
@@ -171,6 +173,7 @@
 
   // ---------- game flow ----------
   function save() {
+    if (quitting) return;
     keep(SAVE_KEY, { s: G.s, n: G.n, seed: G.seed, v: G.v, moves: G.moves, time: G.time, hist: G.hist.slice(-HIST_MAX), won: G.won });
   }
 
@@ -192,7 +195,7 @@
     settings.n = n; keep(SET_KEY, settings);
     const { seed, v } = pickDeal(n);
     G = { s: KL.deal(seed, v), n, seed, v, moves: 0, time: 0, hist: [], won: false };
-    plan = null; clearHint(); finishBtn.hidden = true;
+    plan = null; clearHint(); setSel(null); finishBtn.hidden = true;
     save();
     dealAnimation();
   }
@@ -259,7 +262,7 @@
     KL.apply(G.s, m, G.n);
     G.moves++;
     if (plan && sameMove(plan[0], m)) plan.shift(); else plan = null;
-    clearHint();
+    clearHint(); setSel(null);
     save();
     render();
     if (!quiet) afterMove();
@@ -268,7 +271,7 @@
 
   function undo() {
     if (busy || !G.hist.length) return;
-    closeSheet(); clearHint();
+    closeSheet(); clearHint(); setSel(null);
     const h = G.hist.pop();
     G.s = h.s; G.moves = h.moves;
     plan = null; finishBtn.hidden = true;
@@ -290,7 +293,7 @@
   function autoFinish() {
     if (busy || !plan) return;
     finishBtn.hidden = true;
-    busy = true; clearHint();
+    busy = true; clearHint(); setSel(null);
     const steps = plan.slice();
     const tick = () => {
       if (!steps.length) { busy = false; afterMove(); return; }
@@ -317,44 +320,69 @@
   }
 
   // ---------- taps and drags ----------
-  function targetsFor(c, from) {
-    // Where a card could go by tap, best first.
-    const out = [];
-    const p = pos[c];
-    if (p.where === 'w' || (p.where === 't' && p.idx === G.s.tab[p.pile].length - 1)) {
-      if (KL.canFound(G.s, c)) out.push(p.where === 'w' ? { k: 'w2f' } : { k: 't2f', from: p.pile });
-    }
-    const empties = [], stacks = [];
-    for (let j = 0; j < 7; j++) {
-      if (p.where === 't' && j === p.pile) continue;
-      if (!KL.canStack(G.s, c, j)) continue;
-      const m = p.where === 'w' ? { k: 'w2t', to: j } : p.where === 'f' ? { k: 'f2t', suit: KL.suitOf(c), to: j } : { k: 't2t', from: p.pile, i: p.idx, to: j };
-      (G.s.tab[j].length ? stacks : empties).push(m);
-    }
-    // A king already at the bottom of an empty column gains nothing from moving.
-    const pointlessKing = p.where === 't' && p.idx === 0;
-    if (p.where === 'f') return stacks.concat(empties);
-    return out.concat(stacks, pointlessKing ? [] : empties.slice(0, 1));
-  }
-
   function nudge(el) {
     el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope');
     setTimeout(() => el.classList.remove('nope'), 380);
   }
 
+  // ---------- tap to select, tap to place ----------
+  function setSel(c) {
+    board.querySelectorAll('.card.sel').forEach(e => e.classList.remove('sel'));
+    sel = null;
+    if (c == null) return;
+    const cards = grabbable(c);
+    if (!cards) return;
+    sel = c;
+    cards.forEach(x => cardEls[x].classList.add('sel'));
+  }
+
+  // The move that puts the selected card on a pile: { t: column } or { f: suit }.
+  function selMove(c, dest) {
+    const p = pos[c];
+    if (dest.t != null) {
+      const j = dest.t;
+      if (p.where === 'w') return { k: 'w2t', to: j };
+      if (p.where === 'f') return { k: 'f2t', suit: KL.suitOf(c), to: j };
+      if (p.where === 't' && p.pile !== j) return { k: 't2t', from: p.pile, i: p.idx, to: j };
+      return null;
+    }
+    if (KL.suitOf(c) !== dest.f) return null;
+    if (p.where === 'w') return { k: 'w2f' };
+    if (p.where === 't' && p.idx === G.s.tab[p.pile].length - 1) return { k: 't2f', from: p.pile };
+    return null;
+  }
+
+  function placeSel(dest, tapped) {
+    const c = sel;
+    const m = selMove(c, dest);
+    if (m && KL.legal(G.s, m, G.n)) { doMove(m); return; }
+    // Not a legal place: a tap on another card that can be picked up selects it instead.
+    if (tapped != null && grabbable(tapped)) { setSel(tapped); return; }
+    nudge(cardEls[c]); setSel(null);
+  }
+
   function tapCard(c) {
     const p = pos[c];
-    if (p.where === 's') { tapStock(); return; }
+    if (p.where === 's') { setSel(null); tapStock(); return; }
+    if (sel != null) {
+      if (c === sel) { setSel(null); return; }
+      const group = grabbable(sel) || [];
+      if (group.includes(c)) { setSel(c); return; }
+      if (p.where === 't') { placeSel({ t: p.pile }, c); return; }
+      if (p.where === 'f') { placeSel({ f: KL.suitOf(c) }, c); return; }
+      if (p.where === 'w' && c === KL.wasteTop(G.s)) { setSel(c); return; }
+      nudge(cardEls[c]); setSel(null); return;
+    }
     if (p.down) { nudge(cardEls[c]); return; }
     if (p.where === 'w' && c !== KL.wasteTop(G.s)) { nudge(cardEls[KL.wasteTop(G.s)]); return; }
-    if (p.where === 'f') {
-      const s = KL.suitOf(c);
-      if (KL.rankOf(c) !== G.s.found[s]) return;
-      nudge(cardEls[c]); return;
-    }
-    const t = targetsFor(c);
-    if (!t.length) { nudge(cardEls[c]); return; }
-    doMove(t[0]);
+    if (grabbable(c)) setSel(c); else nudge(cardEls[c]);
+  }
+
+  // A tap on an empty column or an empty foundation place.
+  function tapSlot(el) {
+    if (sel == null) return;
+    if (el.dataset.t != null) placeSel({ t: +el.dataset.t });
+    else if (el.dataset.f != null) placeSel({ f: +el.dataset.f });
   }
 
   function tapStock() {
@@ -378,7 +406,10 @@
     if (e.target.closest('#finish')) return;
     const el = e.target.closest('.card');
     if (!el) {
-      if (e.target.closest('.slot.stock')) { e.preventDefault(); clearHint(); tapStock(); }
+      const slot = e.target.closest('.slot');
+      if (slot && slot.classList.contains('stock')) { e.preventDefault(); clearHint(); setSel(null); tapStock(); }
+      else if (slot) { e.preventDefault(); clearHint(); tapSlot(slot); }
+      else setSel(null);
       return;
     }
     e.preventDefault();
@@ -393,6 +424,7 @@
     if (!press.drag) {
       if (Math.hypot(dx, dy) < 8) return;
       press.drag = true;
+      setSel(null);
       press.cards.forEach((c, k) => { const el = cardEls[c]; el.classList.add('drag'); el.style.zIndex = 9000 + k; });
     }
     press.dx = dx; press.dy = dy;
@@ -478,7 +510,7 @@
 
   function hint() {
     if (busy || G.won) return;
-    closeSheet();
+    closeSheet(); setSel(null);
     if (plan && plan.length && KL.legal(G.s, plan[0], G.n)) { showHintFor(plan[0]); return; }
     busy = true;
     $('#btn-hint').disabled = true;
@@ -590,7 +622,13 @@
   $('#btn-new').addEventListener('click', () => { if (!busy) showNew(!G.won); });
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-hint').addEventListener('click', hint);
-  $('#btn-home').addEventListener('click', () => { save(); location.href = './'; });
+  // The home button quits: the game is dropped, not kept, and counts as played.
+  $('#btn-home').addEventListener('click', () => {
+    if (G && !G.won && G.moves > 0) { stats[G.n].played++; keep(STATS_KEY, stats); }
+    quitting = true;
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* private mode */ }
+    location.href = './';
+  });
   finishBtn.addEventListener('click', autoFinish);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !overlay.hidden && overlay.dataset.dismiss) closeSheet();

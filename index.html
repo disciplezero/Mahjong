@@ -108,12 +108,12 @@ h1{margin:0;font:600 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Geo
   paint();
   document.addEventListener('themechange', paint);
 
-  const m = read('mahjong.game.v1');
-  if (m && Array.isArray(m.present) && m.present.some(Boolean)) document.getElementById('sub-mj').textContent = 'Game in progress';
-  const s = read('solitaire.game.v1');
-  if (s && s.s && !s.won && s.moves > 0) document.getElementById('sub-sol').textContent = 'Game in progress';
-
-  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { location.href = b.dataset.go; }));
+  // Opening a game from the menu always starts fresh, with its own mode picker.
+  const SAVES = { 'mahjong.html': 'mahjong.game.v1', 'solitaire.html': 'solitaire.game.v1' };
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
+    try { localStorage.removeItem(SAVES[b.dataset.go]); } catch (e) { /* private mode */ }
+    location.href = b.dataset.go;
+  }));
   for (const t of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   document.addEventListener('touchmove', e => { if (!e.target.closest('.scrolls')) e.preventDefault(); }, { passive: false });
 
