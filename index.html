@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mahjong</title>
-<meta name="claude:search" content="Ad-free table games that work offline: mahjong solitaire, Klondike card solitaire, Quartets, a word-groups puzzle, Gem Mosaic, a calm color-by-number picture game with sparkly gems, Sparkle Sort, where you move gems onto their own colors, Mines, a classic mine-clearing puzzle, and Sudoku, the number-placing puzzle, at four levels. Pick a game from the menu.">
+<meta name="claude:search" content="Ad-free table games that work offline, sorted into card games (Klondike, FreeCell, Spider, TriPeaks, Pyramid, Golf and Yukon solitaire), tile games (mahjong solitaire, Gem Mosaic, a calm color-by-number picture game with sparkly gems, and Sparkle Sort), word games (Quartets, a word-groups puzzle) and puzzles (Sudoku and Mines). Pick a game from the menu.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -29,22 +29,26 @@ main{position:absolute;inset:0;display:flex;flex-direction:column;align-items:ce
   padding:calc(env(safe-area-inset-top) + 24px) calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 20px)}
 main>:first-child{margin-top:auto} main>:last-child{margin-bottom:auto}
 h1{margin:0;font:600 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;letter-spacing:.3px;text-align:center}
-.games{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;width:min(420px,100%)}
+.cat{width:min(560px,100%);display:flex;flex-direction:column;gap:10px}
+.cat h2{margin:0 4px;font:600 13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink-dim,rgba(246,238,216,.7))}
+.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
+@media (min-width:700px){.cat{width:min(900px,100%)} .games{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (orientation:landscape) and (max-height:560px){
   main{gap:14px}
   h1{font-size:26px}
-  .games{grid-template-columns:repeat(2,minmax(0,1fr));width:min(760px,100%)}
+  .cat{width:min(900px,100%)}
+  .games{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
-.game{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;border-radius:22px;overflow:hidden;border:1px solid rgba(255,248,230,.24);
+.game{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;border-radius:16px;overflow:hidden;border:1px solid rgba(255,248,230,.24);
   background:rgba(255,248,230,.08);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:transform .12s,background .2s}
 .game:active{transform:scale(.97);background:rgba(255,248,230,.14)}
 .game:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-.art{position:relative;height:112px;background:radial-gradient(120% 110% at 50% 30%,rgba(255,255,255,.08),rgba(0,0,0,.18))}
-@media (orientation:landscape) and (max-height:560px){.art{height:110px}}
-.label{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px 16px}
-.label b{display:block;font:600 22px/1.15 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
-.label small{display:block;font-size:14px;color:rgba(246,238,216,.75)}
-.label svg{flex:0 0 auto;width:22px;height:22px;fill:none;stroke:rgba(246,238,216,.7);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.art{position:relative;height:76px;overflow:hidden;background:radial-gradient(120% 110% at 50% 30%,rgba(255,255,255,.08),rgba(0,0,0,.18))}
+.sc{position:absolute;left:50%;top:2px;width:260px;height:112px;margin-left:-130px;transform:scale(.66);transform-origin:50% 0}
+.label{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 12px 11px}
+.label b{display:block;font:600 18px/1.15 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+.label small{display:block;margin-top:2px;font-size:12.5px;line-height:1.3;color:rgba(246,238,216,.75)}
+.label svg{display:none;flex:0 0 auto;width:22px;height:22px;fill:none;stroke:rgba(246,238,216,.7);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 /* little scenes */
 .tile{position:absolute;width:52px;height:68px;border-radius:7px;top:30px;
   background:var(--face) center/88% 88% no-repeat,linear-gradient(150deg,#fffdf6 0%,#f7efda 55%,#ebdfbf 100%);
@@ -81,36 +85,78 @@ h1{margin:0;font:600 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Geo
 <body>
 <main class="scrolls">
   <h1>Pick a game</h1>
-  <div class="games">
-    <button class="game" type="button" data-go="mahjong.html">
-      <span class="art" id="art-mj" aria-hidden="true"></span>
-      <span class="label"><span><b>Mahjong</b><small id="sub-mj">Match pairs of tiles</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
-    </button>
-    <button class="game" type="button" data-go="solitaire.html">
+  <section class="cat">
+    <h2>Card games</h2>
+    <div class="games">
+      <button class="game" type="button" data-go="solitaire.html">
       <span class="art" id="art-sol" aria-hidden="true"></span>
       <span class="label"><span><b>Solitaire</b><small id="sub-sol">Klondike, draw one or three</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
-    </button>
-    <button class="game" type="button" data-go="quartets.html">
-      <span class="art" id="art-qt" aria-hidden="true"></span>
-      <span class="label"><span><b>Quartets</b><small id="sub-qt">Find four groups of four words</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
-    </button>
-    <button class="game" type="button" data-go="gems.html">
+      </button>
+        <button class="game" type="button" data-go="freecell.html">
+      <span class="art" id="art-fc" aria-hidden="true"></span>
+      <span class="label"><span><b>FreeCell</b><small id="sub-fc">Four free cells to work with</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      </button>
+        <button class="game" type="button" data-go="spider.html">
+      <span class="art" id="art-sp" aria-hidden="true"></span>
+      <span class="label"><span><b>Spider</b><small id="sub-sp">One, two or four suits</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      </button>
+        <button class="game" type="button" data-go="tripeaks.html">
+      <span class="art" id="art-tp" aria-hidden="true"></span>
+      <span class="label"><span><b>TriPeaks</b><small id="sub-tp">Clear the peaks, one up or down</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      </button>
+        <button class="game" type="button" data-go="pyramid.html">
+      <span class="art" id="art-py" aria-hidden="true"></span>
+      <span class="label"><span><b>Pyramid</b><small id="sub-py">Pair cards that add up to 13</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      </button>
+        <button class="game" type="button" data-go="golf.html">
+      <span class="art" id="art-gf" aria-hidden="true"></span>
+      <span class="label"><span><b>Golf</b><small id="sub-gf">Play one up or one down</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      </button>
+        <button class="game" type="button" data-go="yukon.html">
+      <span class="art" id="art-yk" aria-hidden="true"></span>
+      <span class="label"><span><b>Yukon</b><small id="sub-yk">Move any face-up stack</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      </button>
+    </div>
+  </section>
+  <section class="cat">
+    <h2>Tile games</h2>
+    <div class="games">
+      <button class="game" type="button" data-go="mahjong.html">
+      <span class="art" id="art-mj" aria-hidden="true"></span>
+      <span class="label"><span><b>Mahjong</b><small id="sub-mj">Match pairs of tiles</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      </button>
+        <button class="game" type="button" data-go="gems.html">
       <span class="art" id="art-gm" aria-hidden="true"></span>
       <span class="label"><span><b>Gem Mosaic</b><small id="sub-gm">Fill a picture with sparkly gems</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
-    </button>
-    <button class="game" type="button" data-go="sort.html">
+      </button>
+        <button class="game" type="button" data-go="sort.html">
       <span class="art" id="art-ss" aria-hidden="true"></span>
       <span class="label"><span><b>Sparkle Sort</b><small id="sub-ss">Move each gem to its own color</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
-    </button>
-    <button class="game" type="button" data-go="mines.html">
-      <span class="art" id="art-mn" aria-hidden="true"></span>
-      <span class="label"><span><b>Mines</b><small id="sub-mn">Clear the field, flag every mine</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
-    </button>
-    <button class="game" type="button" data-go="sudoku.html">
+      </button>
+    </div>
+  </section>
+  <section class="cat">
+    <h2>Word games</h2>
+    <div class="games">
+      <button class="game" type="button" data-go="quartets.html">
+      <span class="art" id="art-qt" aria-hidden="true"></span>
+      <span class="label"><span><b>Quartets</b><small id="sub-qt">Find four groups of four words</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      </button>
+    </div>
+  </section>
+  <section class="cat">
+    <h2>Puzzles</h2>
+    <div class="games">
+      <button class="game" type="button" data-go="sudoku.html">
       <span class="art" id="art-sd" aria-hidden="true"></span>
       <span class="label"><span><b>Sudoku</b><small id="sub-sd">Place 1 to 9 in every row, column and box</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
-    </button>
-  </div>
+      </button>
+        <button class="game" type="button" data-go="mines.html">
+      <span class="art" id="art-mn" aria-hidden="true"></span>
+      <span class="label"><span><b>Mines</b><small id="sub-mn">Clear the field, flag every mine</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      </button>
+    </div>
+  </section>
   <button class="theme-btn" type="button" data-theme-open><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 21 9.8C21 5.9 17 3 12 3Z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7" r="1.2"/></svg><span>Theme</span><small id="theme-name"></small></button>
 </main>
 <script src="faces.js"></script>
@@ -214,17 +260,43 @@ h1{margin:0;font:600 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Geo
   const sd = document.getElementById('art-sd');
   sd.innerHTML = '<span class="sdk">' + ['53.6...98', '.7.195.4.'].map(b => '<b>' + b.split('').map((v, k) =>
     `<i class="${v === '.' ? (k === 4 ? 's' : '') : (k === 2 || k === 7 ? 'u' : '')}">${v === '.' ? '' : v}</i>`).join('') + '</b>').join('') + '</span>';
+  // The other card games: a few cards each, laid out the way the game deals them.
+  // [card or -1 for a back, x offset from centre, top, turn]
+  const CARDS = {
+    'art-fc': [[12, -96, 4], [23, -96, 30], [49, -32, 4], [36, -32, 30], [9, 32, 4], [22, 32, 30], [31, 96, 4], [45, 96, 30]],
+    'art-sp': [[-1, -62, 2], [-1, -62, 14], [9, -62, 26], [12, 4, 2], [11, 4, 22], [10, 4, 42], [-1, 70, 2], [5, 70, 16]],
+    'art-tp': [[-1, -60, 4], [-1, 60, 4], [-1, -90, 26], [-1, -30, 26], [-1, 30, 26], [-1, 90, 26], [19, -60, 30], [46, 0, 30], [33, 60, 30]],
+    'art-py': [[-1, 0, 0], [-1, -30, 16], [-1, 30, 16], [31, -60, 32], [45, 0, 32], [18, 60, 32]],
+    'art-gf': [[-1, -90, 2], [4, -90, 22], [-1, -28, 2], [30, -28, 22], [-1, 34, 2], [42, 34, 22], [17, 96, 26, 8]],
+    'art-yk': [[-1, -62, 2], [-1, -62, 12], [25, -62, 22], [37, -62, 40], [-1, 4, 2], [-1, 4, 12], [-1, 4, 22], [7, 4, 32], [19, 70, 6], [44, 70, 26]]
+  };
+  for (const id in CARDS) {
+    const box = document.getElementById(id);
+    CARDS[id].forEach(([c, dx, top, rot], k) => {
+      const el = document.createElement('span');
+      el.className = 'card'; el.dataset.c = c;
+      el.style.left = `calc(50% - 28px + ${dx}px)`; el.style.top = top + 'px';
+      if (rot) el.style.transform = `rotate(${rot}deg)`;
+      box.appendChild(el);
+    });
+  }
+  document.querySelectorAll('.art').forEach(a => {
+    const sc = document.createElement('span'); sc.className = 'sc';
+    while (a.firstChild) sc.appendChild(a.firstChild);
+    a.appendChild(sc);
+  });
   // Draw them in the chosen theme's colours, and again when it changes.
   function paint() {
     mj.querySelectorAll('.tile').forEach(t => t.style.setProperty('--face', TH ? TH.faceURL(window.MJFaces, t.dataset.f) : url(window.MJFaces.faceSVG(t.dataset.f))));
-    sol.querySelectorAll('.card').forEach(el => { el.style.backgroundImage = window.KLArt.url(window.KLArt.faceSVG(+el.dataset.c, TH && TH.cardPalette())); });
+    document.querySelectorAll('.art .card').forEach(el => { const c = +el.dataset.c; el.style.backgroundImage = window.KLArt.url(c < 0 ? window.KLArt.backSVG() : window.KLArt.faceSVG(c, TH && TH.cardPalette())); });
     const n = document.getElementById('theme-name'); if (n && TH) n.textContent = TH.name;
   }
   paint();
   document.addEventListener('themechange', paint);
 
   // Opening a game from the menu always starts fresh, with its own mode picker.
-  const SAVES = { 'mahjong.html': 'mahjong.game.v1', 'solitaire.html': 'solitaire.game.v1', 'quartets.html': 'quartets.game.v1', 'gems.html': 'gems.game.v1', 'mines.html': 'mines.game.v1', 'sort.html': 'sort.game.v1', 'sudoku.html': 'sudoku.game.v1' };
+  const SAVES = { 'mahjong.html': 'mahjong.game.v1', 'solitaire.html': 'solitaire.game.v1', 'quartets.html': 'quartets.game.v1', 'gems.html': 'gems.game.v1', 'mines.html': 'mines.game.v1', 'sort.html': 'sort.game.v1', 'sudoku.html': 'sudoku.game.v1',
+    'freecell.html': 'freecell.game.v1', 'spider.html': 'spider.game.v1', 'tripeaks.html': 'tripeaks.game.v1', 'pyramid.html': 'pyramid.game.v1', 'golf.html': 'golf.game.v1', 'yukon.html': 'yukon.game.v1' };
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
     try { localStorage.removeItem(SAVES[b.dataset.go]); } catch (e) { /* private mode */ }
     location.href = b.dataset.go;

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pyramid</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mahjong">
+<meta name="theme-color" content="#174a2f">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="stylesheet" href="cardgame.css">
+<link rel="stylesheet" href="themes.css">
+<script src="themes.js"></script>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <button class="home" id="btn-home" type="button" aria-label="All games"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button>
+    <span id="hud-name">Pyramid</span>
+    <span class="counts"><span id="hud-info"></span><span id="hud-moves"></span><span id="hud-time"></span></span>
+  </header>
+  <main id="board" aria-label="Card table"><button id="finish" type="button" hidden>Finish</button></main>
+  <nav id="controls">
+    <button id="btn-new" type="button"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="11" height="15" rx="2"/><path d="M9 21h9a2 2 0 0 0 2-2V8"/></svg>New</button>
+    <button id="btn-undo" type="button"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
+    <button id="btn-hint" type="button"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Hint</button>
+  </nav>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="overlay" hidden><div id="sheet" class="sheet scrolls" role="dialog" aria-modal="true"></div></div>
+<script src="faces.js"></script>
+<script src="cards.js"></script>
+<script src="cardgame.js"></script>
+<script src="card-deals.js"></script>
+<script src="pyramid.js"></script>
+<script>CG.start(CGRules.pyramid);</script>
+</body>
+</html>
