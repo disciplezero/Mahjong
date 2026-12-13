@@ -112,7 +112,7 @@
     dpr = Math.min(3, window.devicePixelRatio || 1);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     if (!G) { need(); return; }
-    fitCs = Math.max(2, Math.min(W - 20, H - 20) / G.n);
+    fitCs = Math.max(2, (Math.min(W, H) - 36) / G.n);
     maxCs = Math.max(fitCs * 1.5, 58);
     if (wasFit || cs < fitCs) fitView(false);
     else { const v = clampView({ cs, ox: W / 2 - cx * cs, oy: H / 2 - cy * cs }); ox = v.ox; oy = v.oy; }
@@ -127,7 +127,7 @@
   function setView(v) { cs = v.cs; ox = v.ox; oy = v.oy; }
   function fitView(animate) {
     if (!G) return;
-    fitCs = Math.max(2, Math.min(W - 20, H - 20) / G.n);
+    fitCs = Math.max(2, (Math.min(W, H) - 36) / G.n);
     maxCs = Math.max(fitCs * 1.5, 58);
     const v = clampView({ cs: fitCs, ox: 0, oy: 0 });
     if (animate) goTo(v); else { tween = null; setView(v); need(); }

@@ -506,7 +506,7 @@
     g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = S * .025; roundRect(g, a, a, b - a, b - a, S * .12); g.stroke();
     // a glint
     g.fillStyle = 'rgba(255,255,255,.85)';
-    var cx = S * .38, cy = S * .38, r = S * .11;
+    var cx = S * .37, cy = S * .37, r = S * .15;
     g.beginPath(); g.moveTo(cx, cy - r); g.quadraticCurveTo(cx, cy, cx + r, cy); g.quadraticCurveTo(cx, cy, cx, cy + r); g.quadraticCurveTo(cx, cy, cx - r, cy); g.quadraticCurveTo(cx, cy, cx, cy - r); g.fill();
     return (gemCache[k] = cv);
   }
