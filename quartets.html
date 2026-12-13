@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quartets</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mahjong">
+<meta name="theme-color" content="#174a2f">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<style>
+:root{color-scheme:dark;--felt-hi:#2c7d4c;--felt-mid:#1f6139;--felt-lo:#123f26;--felt-base:#174a2f;--ink:#f6eed8;--ivory:#fbf6e8;--gold:#ffcf4a;
+  --q0:#93d6b0;--q1:#7fc6d6;--q2:#f2b36b;--q3:#ec8e9a;--q-ink:#1f241f;--word-ink:#2a261c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;
+  background:radial-gradient(120% 90% at 50% 42%,var(--felt-hi) 0%,var(--felt-mid) 48%,var(--felt-lo) 100%);background-color:var(--felt-base)}
+#app{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"hud" "board" "controls";
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#hud{grid-area:hud;display:flex;align-items:center;gap:10px;padding:24px 14px 6px 8px;font-size:15px}
+#hud-name{flex:1 1 auto;font:600 18px/1.2 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hud .counts{display:flex;align-items:center;gap:8px;color:rgba(246,238,216,.78);white-space:nowrap}
+.dots{display:flex;gap:5px}
+.dots i{width:11px;height:11px;border-radius:50%;background:currentColor;opacity:.9;transition:opacity .3s,transform .3s}
+.dots i.gone{opacity:.18;transform:scale(.7)}
+.home{flex:0 0 auto;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,248,230,.22);background:rgba(255,248,230,.09);color:var(--ink);cursor:pointer;padding:0}
+.home svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.home:active{transform:scale(.94)}
+#board{grid-area:board;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:6px 10px}
+#controls{grid-area:controls;display:flex;justify-content:center;gap:12px;padding:6px 16px 12px}
+#controls button{flex:1 1 0;max-width:132px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  background:rgba(255,248,230,.09);color:var(--ink);border:1px solid rgba(255,248,230,.22);border-radius:16px;font-family:inherit;font-weight:600;font-size:13px;line-height:1;
+  transition:transform .12s,background .2s,opacity .2s;cursor:pointer}
+#controls button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#controls button:active{transform:scale(.95)}
+#controls button:disabled{opacity:.38}
+#controls button[hidden]{display:none}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (orientation:landscape) and (max-height:560px){
+  #app{grid-template-columns:minmax(0,1fr) 124px;grid-template-rows:auto minmax(0,1fr);grid-template-areas:"board hud" "board controls"}
+  #hud{flex-direction:column;align-items:stretch;justify-content:flex-start;padding:12px 10px 4px;gap:6px;text-align:center}
+  #hud .home{align-self:center}
+  #hud-name{flex:0 0 auto;font-size:16px;white-space:normal}
+  #hud .counts{flex-direction:column;gap:4px;font-size:13px}
+  #controls{flex-direction:column;justify-content:center;padding:6px 10px 10px;gap:10px}
+  #controls button{max-width:none;flex:0 0 auto;min-height:52px}
+}
+
+/* the grid of words */
+#grid{display:grid;grid-template-columns:repeat(4,var(--tw,80px));grid-auto-rows:var(--th,64px);gap:var(--gap,8px)}
+.wt{position:relative;display:grid;place-items:center;padding:0 4px;border:0;border-radius:12px;cursor:pointer;font-family:inherit;
+  color:var(--word-ink);font-weight:700;font-size:var(--fs,16px);letter-spacing:.2px;line-height:1;text-align:center;white-space:nowrap;
+  background:var(--tile-face,linear-gradient(150deg,#fffdf6 0%,#f7efda 55%,#ebdfbf 100%));
+  box-shadow:inset 0 0 0 1px var(--tile-line,rgba(126,100,52,.32)),0 4px 0 var(--tile-side,#2f7d52),0 6px 10px var(--tile-drop,rgba(0,0,0,.4)),var(--tile-glow,0 0 0 0 transparent);
+  transition:transform .12s,box-shadow .12s,background-color .12s}
+.wt::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;transition:background .15s,box-shadow .15s}
+.wt:active{transform:translateY(2px)}
+.wt.sel{transform:translateY(3px);color:#fff;box-shadow:inset 0 0 0 1px var(--tile-line,rgba(126,100,52,.32)),0 1px 0 var(--tile-side,#2f7d52),0 2px 4px var(--tile-drop,rgba(0,0,0,.4))}
+.wt.sel::after{background:var(--tile-side,#2f7d52);opacity:.9}
+.wt span{position:relative;z-index:1}
+.wt.hop{animation:hop .42s cubic-bezier(.3,1.6,.5,1) both}
+.wt.nope{animation:nope .38s}
+@keyframes hop{0%{translate:0 0}40%{translate:0 -14px}100%{translate:0 0}}
+@keyframes nope{0%,100%{translate:0 0}20%{translate:-6px 0}40%{translate:6px 0}60%{translate:-4px 0}80%{translate:4px 0}}
+.bar{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;padding:4px 10px;color:var(--q-ink);text-align:center;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 4px 0 rgba(0,0,0,.18),0 6px 10px rgba(0,0,0,.25);animation:land .4s cubic-bezier(.2,.8,.3,1.3) both}
+.bar b{font-size:calc(var(--fs,16px) * .95);line-height:1.1;letter-spacing:.3px;text-transform:uppercase}
+.bar small{font-size:calc(var(--fs,16px) * .85);line-height:1.15;font-weight:500}
+.bar.l0{background:var(--q0)}.bar.l1{background:var(--q1)}.bar.l2{background:var(--q2)}.bar.l3{background:var(--q3)}
+.bar.missed{opacity:.82;box-shadow:inset 0 0 0 2px rgba(0,0,0,.2)}
+@keyframes land{from{opacity:0;transform:scale(.9)}}
+
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:99999;transform:translate(-50%,12px);max-width:min(92vw,420px);padding:10px 16px;border-radius:14px;background:rgba(10,30,18,.92);color:var(--ink);font-size:15px;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* sheets */
+#overlay{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  background:rgba(4,22,12,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .2s}
+#overlay[hidden]{display:none}
+#overlay.show{opacity:1}
+.sheet{width:min(440px,100%);max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  background:var(--ivory);color:#1f2b23;border-radius:22px;padding:22px 20px 20px;box-shadow:0 24px 60px rgba(0,0,0,.45);
+  transform:translateY(14px) scale(.98);transition:transform .22s cubic-bezier(.2,.8,.3,1)}
+#overlay.show .sheet{transform:none}
+.sheet h2{margin:0 0 6px;font:600 26px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:#163d27;text-wrap:balance}
+.sheet .lede{margin:0 0 12px;font-size:15px;color:#46524a}
+.sheet .lede:last-of-type{margin-bottom:0}
+.stats{margin:12px 2px 0;font-size:13.5px;color:#5d6a61}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.row button{flex:1 1 120px;min-height:50px;border-radius:14px;border:1.5px solid #cfc3a2;background:#fffdf7;color:#163d27;font-family:inherit;font-weight:600;font-size:16px;line-height:1.1;cursor:pointer;padding:0 14px}
+.row button.primary{background:#1f6b42;border-color:#1f6b42;color:#fff}
+.row button.ghost{background:transparent;border-color:transparent;color:#46524a}
+.row button:active{transform:scale(.97)}
+.levels{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 14px}
+.levels span{display:block;padding:8px 2px;border-radius:9px;color:var(--q-ink);font-size:12.5px;font-weight:700;text-align:center;animation:pop .5s cubic-bezier(.2,.8,.3,1.4) both}
+.levels span:nth-child(2){animation-delay:.06s}.levels span:nth-child(3){animation-delay:.12s}.levels span:nth-child(4){animation-delay:.18s}
+.levels .l0{background:var(--q0)}.levels .l1{background:var(--q1)}.levels .l2{background:var(--q2)}.levels .l3{background:var(--q3)}
+@keyframes pop{from{opacity:0;translate:0 14px;scale:.7}}
+@media (prefers-reduced-motion:reduce){
+  .sheet,#overlay,.wt{transition:none}
+  .wt.hop,.wt.nope,.bar,.levels span{animation:none}
+}
+</style>
+<link rel="stylesheet" href="themes.css">
+<style>
+/* after themes.css: the parts that follow the theme */
+[data-theme="space"]{--word-ink:#e3f1ff}
+#hud .counts{color:var(--ink-dim)}
+</style>
+<script src="themes.js"></script>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <button class="home" id="btn-home" type="button" aria-label="All games"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button>
+    <span id="hud-name">Quartets</span>
+    <span class="counts"><span>Mistakes left</span><span class="dots" id="dots" aria-live="polite"><i></i><i></i><i></i><i></i></span></span>
+  </header>
+  <main id="board" aria-label="Words"><div id="grid"></div></main>
+  <nav id="controls">
+    <button id="btn-shuffle" type="button"><svg viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>Shuffle</button>
+    <button id="btn-clear" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg>Deselect</button>
+    <button id="btn-submit" type="button"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Submit</button>
+    <button id="btn-next" type="button" hidden><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>Next puzzle</button>
+  </nav>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="overlay" hidden><div id="sheet" class="sheet scrolls" role="dialog" aria-modal="true"></div></div>
+<script src="quartets-puzzles.js"></script>
+<script src="quartets.js"></script>
+</body>
+</html>
