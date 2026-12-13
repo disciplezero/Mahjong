@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mahjong</title>
-<meta name="claude:search" content="Ad-free table games that work offline, sorted into card games (Klondike, FreeCell, Spider, TriPeaks, Pyramid, Golf and Yukon solitaire), tile games (mahjong solitaire, Gem Mosaic, a calm color-by-number picture game with sparkly gems, and Sparkle Sort), word games (Quartets, a word-groups puzzle) and puzzles (Sudoku and Mines). Pick a game from the menu.">
+<meta name="claude:search" content="Ad-free table games that work offline, sorted into card games (Klondike, FreeCell, Spider, TriPeaks, Pyramid, Golf and Yukon solitaire), tile games (mahjong solitaire, Gem Mosaic, a calm color-by-number picture game with sparkly gems, and Sparkle Sort), word games (Quartets, a word-groups puzzle, and Letter Loop, a crossword you fill by spelling words from a wheel of letters) and puzzles (Sudoku and Mines). Pick a game from the menu.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -60,6 +60,15 @@ h1{margin:0;font:600 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Geo
   background:var(--tile-face);box-shadow:inset 0 0 0 1px var(--tile-line),0 3px 0 var(--tile-side),0 5px 8px var(--tile-drop),var(--tile-glow)}
 .qt.on{color:#fff;background:var(--tile-side)}
 [data-theme="space"] .qt{--word-ink:#e3f1ff}
+.lc{position:absolute;width:22px;height:22px;border-radius:5px;display:grid;place-items:center;color:var(--word-ink,#2a261c);font:700 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  background:var(--tile-face);box-shadow:inset 0 0 0 1px var(--tile-line),0 2px 0 var(--tile-side),0 3px 6px var(--tile-drop)}
+.lc.on{color:#fff;background:var(--tile-side)}
+.lw{position:absolute;left:calc(50% + 28px);top:13px;width:86px;height:86px;border-radius:50%;background:rgba(255,248,230,.13);box-shadow:inset 0 0 0 1px rgba(255,248,230,.28)}
+.ll{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;display:grid;place-items:center;color:var(--ink);font:700 14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.ll.on{background:var(--accent);color:#fff}
+.lw svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.lw polyline{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+[data-theme="space"] .lc{--word-ink:#e3f1ff}
 .mosaic{position:absolute;left:50%;top:9px;width:94px;height:94px;margin-left:-47px;border-radius:8px;box-shadow:0 0 0 4px #f4efe3,3px 5px 12px rgba(0,0,0,.4)}
 .loose{position:absolute;top:44px;width:28px;height:28px}
 .mf{position:absolute;left:50%;top:14px;margin-left:-100px;display:grid;grid-template-columns:repeat(8,24px);grid-auto-rows:24px;padding:4px;border-radius:7px;background:#f4efe3;box-shadow:3px 5px 12px rgba(0,0,0,.4)}
@@ -142,6 +151,10 @@ h1{margin:0;font:600 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Geo
       <span class="art" id="art-qt" aria-hidden="true"></span>
       <span class="label"><span><b>Quartets</b><small id="sub-qt">Find four groups of four words</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
       </button>
+        <button class="game" type="button" data-go="loop.html">
+      <span class="art" id="art-lp" aria-hidden="true"></span>
+      <span class="label"><span><b>Letter Loop</b><small id="sub-lp">Spell words from a ring of letters</small></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      </button>
     </div>
   </section>
   <section class="cat">
@@ -196,6 +209,25 @@ h1{margin:0;font:600 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Geo
     el.style.left = `calc(50% - 98px + ${k * 50.3}px)`;
     qt.appendChild(el);
   });
+  // Letter Loop: a small crossword beside a wheel of letters, with TEA being spelled.
+  const lp = document.getElementById('art-lp');
+  [['T', 0, 0, 1], ['E', 0, 1, 1], ['A', 0, 2, 1], ['M', 0, 3, 1], ['A', 1, 1, 0], ['T', 2, 1, 0]].forEach(([ch, r, c, on]) => {
+    const el = document.createElement('span');
+    el.className = 'lc' + (on ? ' on' : '');
+    el.textContent = on ? ch : '';
+    el.style.left = `calc(50% - 116px + ${c * 25}px)`; el.style.top = (22 + r * 25) + 'px';
+    lp.appendChild(el);
+  });
+  const wh = document.createElement('span'); wh.className = 'lw';
+  const pos = [[50, 18], [82, 50], [50, 82], [18, 50]];
+  wh.innerHTML = '<svg viewBox="0 0 100 100"><polyline points="' + [pos[1], pos[3], pos[2]].map(p => p.join(',')).join(' ') + '"/></svg>';
+  ['M', 'T', 'A', 'E'].forEach((ch, k) => {
+    const el = document.createElement('span');
+    el.className = 'll' + (k > 0 ? ' on' : '');
+    el.textContent = ch; el.style.left = pos[k][0] + '%'; el.style.top = pos[k][1] + '%';
+    wh.appendChild(el);
+  });
+  lp.appendChild(wh);
   // Gem Mosaic: a picture half filled with gems, and two loose gems.
   const gm = document.getElementById('art-gm');
   try { (function () {
@@ -296,7 +328,7 @@ h1{margin:0;font:600 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Geo
 
   // Opening a game from the menu always starts fresh, with its own mode picker.
   const SAVES = { 'mahjong.html': 'mahjong.game.v1', 'solitaire.html': 'solitaire.game.v1', 'quartets.html': 'quartets.game.v1', 'gems.html': 'gems.game.v1', 'mines.html': 'mines.game.v1', 'sort.html': 'sort.game.v1', 'sudoku.html': 'sudoku.game.v1',
-    'freecell.html': 'freecell.game.v1', 'spider.html': 'spider.game.v1', 'tripeaks.html': 'tripeaks.game.v1', 'pyramid.html': 'pyramid.game.v1', 'golf.html': 'golf.game.v1', 'yukon.html': 'yukon.game.v1' };
+    'freecell.html': 'freecell.game.v1', 'spider.html': 'spider.game.v1', 'tripeaks.html': 'tripeaks.game.v1', 'pyramid.html': 'pyramid.game.v1', 'golf.html': 'golf.game.v1', 'yukon.html': 'yukon.game.v1', 'loop.html': 'loop.game.v1' };
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
     try { localStorage.removeItem(SAVES[b.dataset.go]); } catch (e) { /* private mode */ }
     location.href = b.dataset.go;
