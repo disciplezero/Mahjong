@@ -521,12 +521,18 @@
     n = n || 20; px = px || 160;
     var k = id + ':' + n + ':' + px;
     if (thumbCache[k]) return thumbCache[k];
-    var G = grid(id, n), cv = document.createElement('canvas');
-    cv.width = cv.height = px;
-    var g = cv.getContext('2d'), cs = px / n;
+    // Whole pixels per square, so no stripes show between them.
+    var cs = Math.max(2, Math.round(px / n)), G = grid(id, n), cv = document.createElement('canvas');
+    px = cs * n; cv.width = cv.height = px;
+    var g = cv.getContext('2d');
     g.fillStyle = '#2a2a2a'; g.fillRect(0, 0, px, px);
     for (var i = 0; i < G.cells.length; i++) {
-      g.drawImage(gem(G.palette[G.cells[i]].hex, 32), (i % n) * cs, Math.floor(i / n) * cs, cs, cs);
+      var x = (i % n) * cs, y = Math.floor(i / n) * cs, hex = G.palette[G.cells[i]].hex;
+      if (cs >= 7) { g.drawImage(gem(hex, 32), x, y, cs, cs); continue; }
+      // too small for facets: a flat stone with a light corner
+      g.fillStyle = hex; g.fillRect(x, y, cs, cs);
+      g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(x, y, cs - 1, 1); g.fillRect(x, y, 1, cs - 1);
+      g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x + cs - 1, y, 1, cs); g.fillRect(x, y + cs - 1, cs, 1);
     }
     return (thumbCache[k] = cv.toDataURL('image/png'));
   }
