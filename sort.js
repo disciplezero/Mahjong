@@ -640,9 +640,20 @@
 
   // ---------- start ----------
   // A saved picture is only here when the page reloaded mid-game (the menu clears it), so pick it back up.
+  // It must hold exactly the picture's gems, or it's from an older version of the game and is dropped.
+  function fitsPicture(sv) {
+    if (!sv || !PICS[sv.id] || !SIZES.some(s => s.n === sv.n) || typeof sv.b !== 'string' || sv.b.length !== sv.n * sv.n ||
+        typeof sv.t !== 'string' || sv.t.length !== TRAY) return false;
+    const d = sortGrid(sv.id, sv.n), left = d.palette.map(p => p.count);
+    for (const ch of sv.b + sv.t) {
+      if (ch === '.') continue;
+      const g = ch.charCodeAt(0) - 48;
+      if (!(g >= 0 && g < left.length) || --left[g] < 0) return false;
+    }
+    return left.every(v => v === 0);
+  }
   const saved = load(SAVE_KEY, null);
-  if (saved && PICS[saved.id] && SIZES.some(s => s.n === saved.n) && typeof saved.b === 'string' && saved.b.length === saved.n * saved.n &&
-      typeof saved.t === 'string' && saved.t.length === TRAY) {
+  if (fitsPicture(saved)) {
     start(saved.id, saved.n, saved);
   } else {
     hud();
