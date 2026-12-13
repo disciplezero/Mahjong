@@ -104,7 +104,7 @@
     }
     cw.innerHTML = h;
     let wl = '';
-    G.order.forEach((ch, i) => { wl += `<span class="lt" data-i="${i}">${esc(ch)}</span>`; });
+    G.order.forEach((ch, i) => { wl += `<span class="lt" role="button" aria-label="Letter ${esc(ch)}" data-i="${i}">${esc(ch)}</span>`; });
     wheel.querySelectorAll('.lt').forEach(el => el.remove());
     wheel.insertAdjacentHTML('beforeend', wl);
     layout();
