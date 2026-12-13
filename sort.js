@@ -10,6 +10,7 @@
   ];
   const TRAY = 8;          // slots in the tray
   const MIXED = 0.45;      // share of squares that start with a gem of another color
+  const SAME = 66;         // colors closer than this are one color here, so every gem can be told apart
   const $ = s => document.querySelector(s);
   const board = $('#board'), cv = $('#cv'), ctx = cv.getContext('2d'), overlay = $('#overlay'), sheet = $('#sheet');
   const trayEl = $('#tray'), slotsEl = $('#slots'), tip = $('#tray-tip');
@@ -28,12 +29,61 @@
   let wrong = 0;           // squares whose gem isn't the right color yet (empty ones count)
   let placedAt = null;     // when a gem landed on its own color, for its little pop
 
+  // The picture as squares, with colors that are too alike to tell apart on a small gem merged into one.
+  const gridCache = {};
+  function sortGrid(id, n) {
+    const key = id + ':' + n;
+    if (gridCache[key]) return gridCache[key];
+    const g = ART.grid(id, n);
+    const rgb = h => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
+    const dist = (a, b) => {
+      const [r1, g1, b1] = rgb(a), [r2, g2, b2] = rgb(b), rm = (r1 + r2) / 2;
+      return Math.sqrt((2 + rm / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - rm) / 256) * (b1 - b2) ** 2);
+    };
+    const pal = g.palette.map((p, k) => ({ hex: p.hex, count: p.count, into: k }));
+    const root = k => { while (pal[k].into !== k) k = pal[k].into; return k; };
+    for (;;) {
+      let best = null, bd = SAME;
+      for (let a = 0; a < pal.length; a++) for (let b = a + 1; b < pal.length; b++) {
+        if (root(a) !== a || root(b) !== b) continue;
+        const d = dist(pal[a].hex, pal[b].hex);
+        if (d < bd) { bd = d; best = [a, b]; }
+      }
+      if (!best) break;
+      const [a, b] = pal[best[0]].count >= pal[best[1]].count ? best : [best[1], best[0]];
+      pal[b].into = a; pal[a].count += pal[b].count;
+    }
+    const keepK = pal.map((p, k) => k).filter(k => root(k) === k), num = {};
+    keepK.forEach((k, i) => { num[k] = i; });
+    const cells = new Uint8Array(g.cells.length), palette = keepK.map(k => ({ key: g.palette[k].key, hex: pal[k].hex, count: 0 }));
+    for (let i = 0; i < cells.length; i++) { cells[i] = num[root(g.cells[i])]; palette[cells[i]].count++; }
+    return (gridCache[key] = { n, cells, palette });
+  }
+
+  // The finished picture in this game's colors, for the gallery.
+  const thumbCache = {};
+  function thumb(id, n, px) {
+    const key = id + ':' + n + ':' + px;
+    if (thumbCache[key]) return thumbCache[key];
+    const c = Math.max(2, Math.round(px / n)), d = sortGrid(id, n), cvs = document.createElement('canvas');
+    cvs.width = cvs.height = c * n;
+    const g = cvs.getContext('2d');
+    for (let i = 0; i < d.cells.length; i++) {
+      const x = (i % n) * c, y = Math.floor(i / n) * c, hex = d.palette[d.cells[i]].hex;
+      if (c >= 7) { g.drawImage(ART.gem(hex, 32), x, y, c, c); continue; }
+      g.fillStyle = hex; g.fillRect(x, y, c, c);
+      g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(x, y, c - 1, 1); g.fillRect(x, y, 1, c - 1);
+      g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x + c - 1, y, 1, c); g.fillRect(x, y + c - 1, c, 1);
+    }
+    return (thumbCache[key] = cvs.toDataURL('image/png'));
+  }
+
   const isTray = p => p < 0, slotOf = p => -p - 1, trayPlace = s => -s - 1;
   const gemAt = p => isTray(p) ? G.tray[slotOf(p)] : G.board[p];
   function put(p, g) { if (isTray(p)) G.tray[slotOf(p)] = g; else G.board[p] = g; }
 
   function deal(id, n) {
-    const d = ART.grid(id, n), N = n * n, b = Int16Array.from(d.cells);
+    const d = sortGrid(id, n), N = n * n, b = Int16Array.from(d.cells);
     // Pick some squares and shuffle their gems among them, so most land on another color.
     const pick = [];
     for (let i = 0; i < N; i++) if (Math.random() < MIXED) pick.push(i);
@@ -53,7 +103,7 @@
   }
 
   function start(id, n, saved) {
-    D = ART.grid(id, n);
+    D = sortGrid(id, n);
     G = { id, n, board: null, tray: new Array(TRAY).fill(-1), sel: null, undo: [], done: false };
     if (saved) {
       G.board = Int16Array.from(saved.b, ch => ch === '.' ? -1 : ch.charCodeAt(0) - 48);
@@ -536,7 +586,7 @@
     const step = () => {
       if (job !== galleryJob) return;
       const until = now() + 24;
-      while (k < imgs.length && now() < until) { imgs[k].src = ART.thumb(k, sz.n, 180); k++; }
+      while (k < imgs.length && now() < until) { imgs[k].src = thumb(k, sz.n, 180); k++; }
       if (k < imgs.length) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -546,7 +596,7 @@
     const sz = SIZES.find(s => s.n === G.n), done = doneList();
     const cnt = PICS.filter(p => done.indexOf(p.id + ':' + G.n) >= 0).length;
     openSheet(`
-      <img class="done-art" alt="" src="${ART.thumb(G.id, G.n, 360)}">
+      <img class="done-art" alt="" src="${thumb(G.id, G.n, 360)}">
       <h2>All sorted!</h2>
       <p class="lede">Every gem in ${esc(PICS[G.id].name)} is on its own color, in ${G.undo.length} moves.</p>
       <p class="stats">You've sorted ${cnt} of ${PICS.length} pictures${sz ? ' at ' + sz.name.toLowerCase() + ' size' : ''}.</p>
