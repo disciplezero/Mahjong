@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gem Mosaic</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mahjong">
+<meta name="theme-color" content="#174a2f">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<style>
+:root{color-scheme:dark;--felt-hi:#2c7d4c;--felt-mid:#1f6139;--felt-lo:#123f26;--felt-base:#174a2f;--ink:#f6eed8;--ivory:#fbf6e8;--gold:#ffcf4a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;
+  background:radial-gradient(120% 90% at 50% 42%,var(--felt-hi) 0%,var(--felt-mid) 48%,var(--felt-lo) 100%);background-color:var(--felt-base)}
+#app{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"hud" "board" "controls";
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#hud{grid-area:hud;display:flex;align-items:center;gap:8px;padding:24px 10px 6px 8px;font-size:15px}
+#hud-name{flex:1 1 auto;font:600 18px/1.2 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hud .counts{color:rgba(246,238,216,.78);white-space:nowrap;font-variant-numeric:tabular-nums}
+.home{flex:0 0 auto;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,248,230,.22);background:rgba(255,248,230,.09);color:var(--ink);cursor:pointer;padding:0}
+.home svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.home:active{transform:scale(.94)}
+.home:disabled{opacity:.38}
+.tools{display:flex;gap:8px}
+#board{grid-area:board;position:relative;overflow:hidden;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+#controls{grid-area:controls;display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 8px 12px}
+#palette{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;padding:6px 6px 4px;scrollbar-width:none;max-width:100%}
+#palette::-webkit-scrollbar{display:none}
+.chip{position:relative;flex:0 0 auto;width:50px;height:62px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:3px}
+.chip .gm{position:relative;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;transition:transform .15s}
+.chip .gm canvas{position:absolute;inset:5px;width:34px;height:34px}
+.chip .gm svg.ring{position:absolute;inset:0;width:44px;height:44px;transform:rotate(-90deg)}
+.chip .gm svg.ring circle{fill:none;stroke-width:3.5}
+.chip .gm svg.ring .bgc{stroke:rgba(255,248,230,.18)}
+.chip .gm svg.ring .fg{stroke:var(--gold);stroke-linecap:round;transition:stroke-dashoffset .3s}
+.chip .num{position:relative;z-index:1;font-weight:800;font-size:15px;line-height:1;text-shadow:0 0 3px rgba(0,0,0,.55),0 1px 1px rgba(0,0,0,.6);color:#fff}
+.chip .num.dk{color:#1d1d1d;text-shadow:0 0 3px rgba(255,255,255,.7)}
+.chip small{font-size:11px;line-height:1;color:rgba(246,238,216,.75);font-variant-numeric:tabular-nums}
+.chip.on .gm{transform:translateY(-4px) scale(1.08);box-shadow:0 0 0 3px var(--gold),0 6px 12px rgba(0,0,0,.35)}
+.chip.done .gm canvas{opacity:.5}
+.chip.done .num{font-size:20px}
+.chip:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:10px}
+#btn-next{flex:0 0 auto;min-height:58px;min-width:160px;display:flex;align-items:center;justify-content:center;gap:8px;
+  background:rgba(255,248,230,.09);color:var(--ink);border:1px solid rgba(255,248,230,.22);border-radius:16px;font-family:inherit;font-weight:600;font-size:15px;cursor:pointer;padding:0 18px}
+#btn-next svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#btn-next[hidden],#palette[hidden]{display:none}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (orientation:landscape) and (max-height:560px){
+  #app{grid-template-columns:minmax(0,1fr) 180px;grid-template-rows:auto minmax(0,1fr);grid-template-areas:"board hud" "board controls"}
+  #hud{flex-wrap:wrap;justify-content:center;padding:12px 8px 4px;gap:6px;text-align:center}
+  #hud-name{flex:1 1 100%;order:3;font-size:16px;white-space:normal}
+  #hud .counts{flex:1 1 100%;order:4;font-size:13px}
+  #controls{align-items:stretch;padding:4px 6px 8px;overflow:hidden}
+  #palette{flex-wrap:wrap;justify-content:center;align-content:flex-start;overflow-x:hidden;overflow-y:auto;max-height:100%}
+  #btn-next{min-width:0;flex:1 1 auto;align-self:center}
+}
+
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 100px);z-index:99999;transform:translate(-50%,12px);max-width:min(92vw,420px);padding:10px 16px;border-radius:14px;background:rgba(10,30,18,.92);color:var(--ink);font-size:15px;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* sheets */
+#overlay{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  background:rgba(4,22,12,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .2s}
+#overlay[hidden]{display:none}
+#overlay.show{opacity:1}
+.sheet{width:min(520px,100%);max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  background:var(--ivory);color:#1f2b23;border-radius:22px;padding:22px 20px 20px;box-shadow:0 24px 60px rgba(0,0,0,.45);
+  transform:translateY(14px) scale(.98);transition:transform .22s cubic-bezier(.2,.8,.3,1)}
+#overlay.show .sheet{transform:none}
+.sheet h2{margin:0 0 6px;font:600 26px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:#163d27;text-wrap:balance}
+.sheet .lede{margin:0 0 12px;font-size:15px;color:#46524a}
+.stats{margin:12px 2px 0;font-size:13.5px;color:#5d6a61}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.row button{flex:1 1 120px;min-height:50px;border-radius:14px;border:1.5px solid #cfc3a2;background:#fffdf7;color:#163d27;font-family:inherit;font-weight:600;font-size:16px;line-height:1.1;cursor:pointer;padding:0 14px}
+.row button.primary{background:#1f6b42;border-color:#1f6b42;color:#fff}
+.row button.ghost{background:transparent;border-color:transparent;color:#46524a}
+.row button:active{transform:scale(.97)}
+.seg{display:flex;gap:6px;margin:4px 0 14px;padding:4px;border-radius:14px;background:rgba(0,0,0,.06)}
+.seg button{flex:1 1 0;min-height:44px;border:0;border-radius:10px;background:transparent;color:inherit;font-family:inherit;font-weight:600;font-size:15px;line-height:1.1;cursor:pointer;padding:4px 6px}
+.seg button small{display:block;font-weight:500;font-size:11.5px;opacity:.7}
+.seg button.on{background:#fffdf7;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.pic{position:relative;display:flex;flex-direction:column;gap:5px;padding:0;border:0;background:none;color:inherit;font-family:inherit;text-align:center;cursor:pointer}
+.pic img{display:block;width:100%;aspect-ratio:1;border-radius:12px;box-shadow:0 2px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,0,0,.18);background:#2a2a2a}
+.pic span{font-size:12.5px;font-weight:600;line-height:1.2}
+.pic .tick{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:#1f6b42;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.pic .tick svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.pic:active img{transform:scale(.96)}
+.done-art{display:block;width:min(240px,70%);aspect-ratio:1;margin:2px auto 14px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.3);animation:pop .55s cubic-bezier(.2,.8,.3,1.4) both}
+@keyframes pop{from{opacity:0;transform:scale(.7)}}
+@media (prefers-reduced-motion:reduce){
+  .sheet,#overlay,.chip .gm{transition:none}
+  .done-art{animation:none}
+}
+</style>
+<link rel="stylesheet" href="themes.css">
+<style>
+/* after themes.css: the parts that follow the theme */
+#controls .chip{background:none;border:0;color:var(--ink)}
+#hud .counts,.chip small{color:var(--ink-dim)}
+.chip.on .gm{box-shadow:0 0 0 3px var(--accent),0 6px 12px rgba(0,0,0,.35)}
+.chip .gm svg.ring .fg{stroke:var(--accent)}
+#btn-next{background:var(--btn-bg);border-color:var(--btn-line);color:var(--ink)}
+.seg button.on{color:var(--sheet-head)}
+.pic span{color:var(--sheet-head)}
+.pic .tick{background:var(--primary)}
+</style>
+<script src="themes.js"></script>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <button class="home" id="btn-home" type="button" aria-label="All games"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button>
+    <span id="hud-name">Gem Mosaic</span>
+    <span class="counts" id="count" aria-live="polite"></span>
+    <span class="tools">
+      <button class="home" id="btn-find" type="button" aria-label="Find a square for this color"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg></button>
+      <button class="home" id="btn-fit" type="button" aria-label="Show the whole picture"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </span>
+  </header>
+  <main id="board" aria-label="Picture"><canvas id="cv"></canvas></main>
+  <nav id="controls">
+    <div id="palette" role="toolbar" aria-label="Gem colors"></div>
+    <button id="btn-next" type="button" hidden><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m4 16 5-5 4 4 3-3 4 4"/></svg>New picture</button>
+  </nav>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="overlay" hidden><div id="sheet" class="sheet scrolls" role="dialog" aria-modal="true"></div></div>
+<script src="gems-art.js"></script>
+<script src="gems.js"></script>
+</body>
+</html>
