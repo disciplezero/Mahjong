@@ -263,7 +263,7 @@ h1{margin:0;font:600 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Geo
     }
     mn.innerHTML = '<span class="mf">' + h + '</span>';
   })();
-  // Sparkle Sort: a picture with some gems on the wrong color, and a little tray.
+  // Sparkle Sort: a picture with gems on the wrong color, and a little tray.
   const ss = document.getElementById('art-ss');
   try { (function () {
     const A = window.GemArt, n = 12, px = 94, dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -273,9 +273,9 @@ h1{margin:0;font:600 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Geo
     g.fillStyle = '#cfc7b3'; g.fillRect(0, 0, c.width, c.height);
     for (let i = 0; i < d.cells.length; i++) {
       const x = (i % n) * s, y = Math.floor(i / n) * s, k = d.cells[i], h = (i * 7919) % 11;
-      if (h > 3) { g.drawImage(A.gem(d.palette[k].hex, 64), x, y, s, s); continue; }
-      g.fillStyle = A.mix(d.palette[k].hex, 'w', .22); g.fillRect(x + .5, y + .5, s - 1, s - 1);
-      if (h > 0) { const o = d.palette[(k + h) % P].hex, z = s * .66; g.drawImage(A.gem(o, 64), x + (s - z) / 2, y + (s - z) / 2, z, z); }
+      g.fillStyle = d.palette[k].hex; g.fillRect(x, y, s - .5, s - .5);
+      if (h) g.drawImage(A.octa(h > 4 ? d.palette[k].hex : d.palette[(k + (Math.floor(i / 2) % 3) + 1) % P].hex, 64), x, y, s, s);
+      else { g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x + s * .25, y + s * .25, s * .5, s * .5); }
     }
     ss.appendChild(c);
     const t = document.createElement('span'); t.className = 'mtray'; ss.appendChild(t);
@@ -283,7 +283,7 @@ h1{margin:0;font:600 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Geo
       const hex = d.palette[Math.min(q, P - 1)].hex;
       const l = document.createElement('canvas');
       l.className = 'loose'; l.width = l.height = Math.round(22 * dpr);
-      l.getContext('2d').drawImage(A.gem(hex, 96), 0, 0, l.width, l.height);
+      l.getContext('2d').drawImage(A.octa(hex, 96), 0, 0, l.width, l.height);
       l.style.cssText = `width:22px;height:22px;left:calc(50% + 45px);top:${21 + k * 25}px`;
       ss.appendChild(l);
     });

@@ -510,6 +510,37 @@
     g.beginPath(); g.moveTo(cx, cy - r); g.quadraticCurveTo(cx, cy, cx + r, cy); g.quadraticCurveTo(cx, cy, cx, cy + r); g.quadraticCurveTo(cx, cy, cx - r, cy); g.quadraticCurveTo(cx, cy, cx, cy - r); g.fill();
     return (gemCache[k] = cv);
   }
+  // An eight-sided stone, for Sparkle Sort: its cut corners let the square behind it show.
+  function octa(hex, S) {
+    S = S || 96;
+    var k = hex + ':o' + S;
+    if (gemCache[k]) return gemCache[k];
+    var cv = document.createElement('canvas'); cv.width = cv.height = S;
+    var g = cv.getContext('2d'), mid = S / 2;
+    var ring = function (r) {   // the corners of an octagon with flat sides r from the middle
+      var h = r * Math.tan(Math.PI / 8);
+      return [[-h, -r], [h, -r], [r, -h], [r, h], [h, r], [-h, r], [-r, h], [-r, -h]].map(function (p) { return [mid + p[0], mid + p[1]]; });
+    };
+    var path = function (pts, dx, dy) { g.beginPath(); pts.forEach(function (p, i) { g[i ? 'lineTo' : 'moveTo'](p[0] + (dx || 0), p[1] + (dy || 0)); }); g.closePath(); };
+    var out = ring(S * .43), tab = ring(S * .255);
+    g.fillStyle = 'rgba(0,0,0,.3)'; path(out, S * .012, S * .035); g.fill();   // soft shadow
+    // eight facets, lit from the top left
+    var lit = [['w', .42], ['w', .2], ['k', .08], ['k', .26], ['k', .36], ['k', .2], ['w', .1], ['w', .34]];
+    for (var i = 0; i < 8; i++) {
+      var j = (i + 1) % 8;
+      path([out[i], out[j], tab[j], tab[i]]); g.fillStyle = mix(hex, lit[i][0], lit[i][1]); g.fill();
+    }
+    var gr = g.createLinearGradient(mid - S * .25, mid - S * .25, mid + S * .25, mid + S * .25);
+    gr.addColorStop(0, mix(hex, 'w', .26)); gr.addColorStop(1, hex);
+    path(tab); g.fillStyle = gr; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = S * .016;
+    g.beginPath(); for (var q = 0; q < 8; q++) { g.moveTo(out[q][0], out[q][1]); g.lineTo(tab[q][0], tab[q][1]); } g.stroke();
+    g.strokeStyle = 'rgba(0,0,0,.42)'; g.lineWidth = S * .03; path(out); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.85)';
+    var x = S * .4, y = S * .4, r = S * .13;
+    g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); g.fill();
+    return (gemCache[k] = cv);
+  }
   function roundRect(g, x, y, w, h, r) {
     g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r); g.lineTo(x + w, y + h - r);
     g.quadraticCurveTo(x + w, y + h, x + w - r, y + h); g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
@@ -537,5 +568,5 @@
     return (thumbCache[k] = cv.toDataURL('image/png'));
   }
 
-  root.GemArt = { PICTURES: PICTURES, SIZES: SIZES, grid: grid, gem: gem, thumb: thumb, mix: mix, light: light, roundRect: roundRect };
+  root.GemArt = { PICTURES: PICTURES, SIZES: SIZES, grid: grid, gem: gem, octa: octa, thumb: thumb, mix: mix, light: light, roundRect: roundRect };
 })(typeof self !== 'undefined' ? self : this);

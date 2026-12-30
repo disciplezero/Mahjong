@@ -1,11 +1,11 @@
 /* Keeps every file of the game on the device so it opens with no connection. */
-const CACHE = 'mahjong-v24';
+const CACHE = 'mahjong-v25';
 const FILES = [
   './', './index.html', './mahjong.html', './engine.js', './faces.js', './app.js',
   './solitaire.html', './solitaire-engine.js', './solitaire-deals.js', './cards.js', './solitaire.js',
   './quartets.html', './quartets-puzzles.js', './quartets.js', './loop.html', './loop-levels.js', './loop.js',
   './gems.html', './gems-art.js', './gems.js',
-  './sort.html', './sort.js',
+  './sort.html', './sort-engine.js', './sort.js',
   './mines.html', './mines.js',
   './sudoku.html', './sudoku-engine.js', './sudoku.js',
   './cardgame.css', './cardgame.js', './card-deals.js',

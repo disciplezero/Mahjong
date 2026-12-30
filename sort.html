@@ -33,15 +33,16 @@ body{position:fixed;inset:0;color:var(--ink);font:16px/1.45 -apple-system,BlinkM
 #board{grid-area:board;position:relative;overflow:hidden;touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
 #controls{grid-area:controls;display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 8px 12px}
-#tray{position:relative;flex:1 1 auto;max-width:440px;padding:10px 10px 8px;border-radius:18px;background:rgba(255,248,230,.1);border:1px solid rgba(255,248,230,.2);cursor:pointer;transition:background .2s,box-shadow .2s}
+#tray{position:relative;flex:1 1 auto;max-width:520px;padding:8px 8px 7px;border-radius:18px;background:rgba(255,248,230,.1);border:1px solid rgba(255,248,230,.2);cursor:pointer;transition:background .2s,box-shadow .2s}
 #tray.want{background:rgba(255,248,230,.2);box-shadow:0 0 0 2px var(--gold)}
 #tray.full{box-shadow:0 0 0 2px #e05a4a}
-#slots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
-.slot{position:relative;aspect-ratio:1;max-width:48px;width:100%;justify-self:center;border:0;padding:0;border-radius:10px;background:rgba(0,0,0,.22);box-shadow:inset 0 2px 4px rgba(0,0,0,.35);cursor:pointer;transition:transform .15s}
-.slot img{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);pointer-events:none;animation:drop .22s cubic-bezier(.2,.8,.3,1.4) both}
+#slots{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
+.slot{position:relative;aspect-ratio:1;width:100%;border:0;padding:0;border-radius:7px;background:rgba(0,0,0,.22);box-shadow:inset 0 1px 3px rgba(0,0,0,.35);cursor:pointer}
+.slot img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.slot img.drop{animation:drop .2s cubic-bezier(.2,.8,.3,1.4) both}
 @keyframes drop{from{transform:scale(.4);opacity:0}}
-.slot.on{transform:translateY(-4px) scale(1.08);box-shadow:0 0 0 3px var(--gold),0 6px 12px rgba(0,0,0,.35)}
-.slot.hint{box-shadow:0 0 0 3px #fff,0 0 14px #fff}
+.slot.on{box-shadow:0 0 0 2px var(--gold)}
+.slot.hint{box-shadow:0 0 0 2px #fff,0 0 12px #fff}
 #tray-tip{margin:7px 2px 0;font-size:13px;line-height:1.25;text-align:center;color:rgba(246,238,216,.75);pointer-events:none}
 #btn-next{flex:0 0 auto;min-height:58px;min-width:160px;display:flex;align-items:center;justify-content:center;gap:8px;
   background:rgba(255,248,230,.09);color:var(--ink);border:1px solid rgba(255,248,230,.22);border-radius:16px;font-family:inherit;font-weight:600;font-size:15px;cursor:pointer;padding:0 18px}
@@ -49,13 +50,13 @@ body{position:fixed;inset:0;color:var(--ink);font:16px/1.45 -apple-system,BlinkM
 #btn-next[hidden],#tray[hidden]{display:none}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (orientation:landscape) and (max-height:560px){
-  #app{grid-template-columns:minmax(0,1fr) 180px;grid-template-rows:auto minmax(0,1fr);grid-template-areas:"board hud" "board controls"}
+  #app{grid-template-columns:minmax(0,1fr) 216px;grid-template-rows:auto minmax(0,1fr);grid-template-areas:"board hud" "board controls"}
   #hud{flex-wrap:wrap;justify-content:center;padding:12px 8px 4px;gap:6px;text-align:center}
   #hud-name{flex:1 1 100%;order:3;font-size:16px;white-space:normal}
   #hud .counts{flex:1 1 100%;order:4;font-size:13px}
   #controls{align-items:stretch;padding:4px 6px 8px;overflow:hidden}
   #tray{align-self:flex-start;padding:8px}
-  #slots{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #slots{grid-template-columns:repeat(8,minmax(0,1fr))}
   #btn-next{min-width:0;flex:1 1 auto;align-self:center}
 }
 
@@ -93,8 +94,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .done-art{display:block;width:min(240px,70%);aspect-ratio:1;margin:2px auto 14px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.3);animation:pop .55s cubic-bezier(.2,.8,.3,1.4) both}
 @keyframes pop{from{opacity:0;transform:scale(.7)}}
 @media (prefers-reduced-motion:reduce){
-  .sheet,#overlay,.slot,#tray{transition:none}
-  .slot img{animation:none}
+  .sheet,#overlay,#tray{transition:none}
+  .slot img.drop{animation:none}
   .done-art{animation:none}
 }
 </style>
@@ -103,7 +104,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 /* after themes.css: the parts that follow the theme */
 #hud .counts,#tray-tip{color:var(--ink-dim)}
 #tray{background:var(--btn-bg);border-color:var(--btn-line)}
-#tray.want,.slot.on{box-shadow:0 0 0 3px var(--accent),0 6px 12px rgba(0,0,0,.35)}
+#tray.want{box-shadow:0 0 0 3px var(--accent),0 6px 12px rgba(0,0,0,.35)}
+.slot.on{box-shadow:0 0 0 2px var(--accent)}
 #btn-next{background:var(--btn-bg);border-color:var(--btn-line);color:var(--ink)}
 .seg button.on{color:var(--sheet-head)}
 .pic span{color:var(--sheet-head)}
@@ -125,13 +127,14 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   </header>
   <main id="board" aria-label="Picture"><canvas id="cv"></canvas></main>
   <nav id="controls">
-    <div id="tray" role="group" aria-label="Tray"><div id="slots"></div><p id="tray-tip">Tap a gem that sits on the wrong color</p></div>
+    <div id="tray" role="group" aria-label="Tray"><div id="slots"></div><p id="tray-tip">Tap any gem that sits on the wrong color</p></div>
     <button id="btn-next" type="button" hidden><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m4 16 5-5 4 4 3-3 4 4"/></svg>New picture</button>
   </nav>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="overlay" hidden><div id="sheet" class="sheet scrolls" role="dialog" aria-modal="true"></div></div>
 <script src="gems-art.js"></script>
+<script src="sort-engine.js"></script>
 <script src="sort.js"></script>
 </body>
 </html>

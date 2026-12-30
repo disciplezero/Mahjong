@@ -1,16 +1,14 @@
-/* Sparkle Sort: a gem picture with many gems on the wrong color. Lift them off, use the tray to
-   hold a few, and set each gem down on a square of its own color until the picture is right. */
+/* Sparkle Sort: a gem picture where every gem starts on the wrong color. Pick up a patch of
+   touching gems, use the tray to hold some, and set them down on squares of their own color until
+   the picture is right. The rules are in sort-engine.js; this is the page. */
 (function () {
   'use strict';
-  const ART = window.GemArt, PICS = ART.PICTURES;
+  const ART = window.GemArt, ENG = window.SortEngine, PICS = ART.PICTURES;
   const SIZES = [
     { key: 's', name: 'Small', n: 20 },
     { key: 'm', name: 'Medium', n: 26 },
     { key: 'l', name: 'Large', n: 32 }
   ];
-  const TRAY = 8;          // slots in the tray
-  const MIXED = 0.45;      // share of squares that start with a gem of another color
-  const SAME = 66;         // colors closer than this are one color here, so every gem can be told apart
   const $ = s => document.querySelector(s);
   const board = $('#board'), cv = $('#cv'), ctx = cv.getContext('2d'), overlay = $('#overlay'), sheet = $('#sheet');
   const trayEl = $('#tray'), slotsEl = $('#slots'), tip = $('#tray-tip');
@@ -23,98 +21,45 @@
   const now = () => performance.now();
 
   // ---------- the game ----------
-  // A place is a number: 0 and up is a square on the picture, -1 and down is a tray slot (-1 is slot 0).
-  // G.board[i] is the color of the gem on square i, or -1 when it's empty. G.tray[s] the same for a slot.
+  // G.board[i] is the color of the gem on square i, or -1 when it's empty. G.tray is a list of the
+  // colors in the tray, like beside like. G.sel is what's picked up: { k, cells } from the picture
+  // (nearest the tap first) or { k, tray: true }. G.undo holds what each move changed.
   let G = null, D = null, quitting = false;
   let wrong = 0;           // squares whose gem isn't the right color yet (empty ones count)
-  let placedAt = null;     // when a gem landed on its own color, for its little pop
-
-  // The picture as squares, with colors that are too alike to tell apart on a small gem merged into one.
-  const gridCache = {};
-  function sortGrid(id, n) {
-    const key = id + ':' + n;
-    if (gridCache[key]) return gridCache[key];
-    const g = ART.grid(id, n);
-    const rgb = h => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
-    const dist = (a, b) => {
-      const [r1, g1, b1] = rgb(a), [r2, g2, b2] = rgb(b), rm = (r1 + r2) / 2;
-      return Math.sqrt((2 + rm / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - rm) / 256) * (b1 - b2) ** 2);
-    };
-    const pal = g.palette.map((p, k) => ({ hex: p.hex, count: p.count, into: k }));
-    const root = k => { while (pal[k].into !== k) k = pal[k].into; return k; };
-    for (;;) {
-      let best = null, bd = SAME;
-      for (let a = 0; a < pal.length; a++) for (let b = a + 1; b < pal.length; b++) {
-        if (root(a) !== a || root(b) !== b) continue;
-        const d = dist(pal[a].hex, pal[b].hex);
-        if (d < bd) { bd = d; best = [a, b]; }
-      }
-      if (!best) break;
-      const [a, b] = pal[best[0]].count >= pal[best[1]].count ? best : [best[1], best[0]];
-      pal[b].into = a; pal[a].count += pal[b].count;
-    }
-    const keepK = pal.map((p, k) => k).filter(k => root(k) === k), num = {};
-    keepK.forEach((k, i) => { num[k] = i; });
-    const cells = new Uint8Array(g.cells.length), palette = keepK.map(k => ({ key: g.palette[k].key, hex: pal[k].hex, count: 0 }));
-    for (let i = 0; i < cells.length; i++) { cells[i] = num[root(g.cells[i])]; palette[cells[i]].count++; }
-    return (gridCache[key] = { n, cells, palette });
-  }
+  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // The finished picture in this game's colors, for the gallery.
   const thumbCache = {};
   function thumb(id, n, px) {
     const key = id + ':' + n + ':' + px;
     if (thumbCache[key]) return thumbCache[key];
-    const c = Math.max(2, Math.round(px / n)), d = sortGrid(id, n), cvs = document.createElement('canvas');
+    const c = Math.max(2, Math.round(px / n)), d = ENG.grid(id, n), cvs = document.createElement('canvas');
     cvs.width = cvs.height = c * n;
     const g = cvs.getContext('2d');
     for (let i = 0; i < d.cells.length; i++) {
       const x = (i % n) * c, y = Math.floor(i / n) * c, hex = d.palette[d.cells[i]].hex;
-      if (c >= 7) { g.drawImage(ART.gem(hex, 32), x, y, c, c); continue; }
       g.fillStyle = hex; g.fillRect(x, y, c, c);
+      if (c >= 7) { g.drawImage(ART.octa(hex, 32), x, y, c, c); continue; }
       g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(x, y, c - 1, 1); g.fillRect(x, y, 1, c - 1);
       g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x + c - 1, y, 1, c); g.fillRect(x, y + c - 1, c, 1);
     }
     return (thumbCache[key] = cvs.toDataURL('image/png'));
   }
 
-  const isTray = p => p < 0, slotOf = p => -p - 1, trayPlace = s => -s - 1;
-  const gemAt = p => isTray(p) ? G.tray[slotOf(p)] : G.board[p];
-  function put(p, g) { if (isTray(p)) G.tray[slotOf(p)] = g; else G.board[p] = g; }
-
-  function deal(id, n) {
-    const d = sortGrid(id, n), N = n * n, b = Int16Array.from(d.cells);
-    // Pick some squares and shuffle their gems among them, so most land on another color.
-    const pick = [];
-    for (let i = 0; i < N; i++) if (Math.random() < MIXED) pick.push(i);
-    const gems = pick.map(i => b[i]);
-    for (let k = gems.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [gems[k], gems[j]] = [gems[j], gems[k]]; }
-    for (let pass = 0; pass < 4; pass++) {
-      for (let a = 0; a < pick.length; a++) {
-        if (gems[a] !== d.cells[pick[a]]) continue;
-        for (let tries = 0; tries < 12; tries++) {
-          const c = Math.floor(Math.random() * pick.length);
-          if (gems[c] !== d.cells[pick[a]] && gems[a] !== d.cells[pick[c]]) { [gems[a], gems[c]] = [gems[c], gems[a]]; break; }
-        }
-      }
-    }
-    pick.forEach((i, a) => { b[i] = gems[a]; });
-    return b;
-  }
-
   function start(id, n, saved) {
-    D = sortGrid(id, n);
-    G = { id, n, board: null, tray: new Array(TRAY).fill(-1), sel: null, undo: [], done: false };
+    D = ENG.grid(id, n);
+    G = { id, n, slots: ENG.slots(n), board: null, tray: [], sel: null, undo: [], moves: 0, done: false };
     if (saved) {
-      G.board = Int16Array.from(saved.b, ch => ch === '.' ? -1 : ch.charCodeAt(0) - 48);
-      G.tray = Array.from(saved.t, ch => ch === '.' ? -1 : ch.charCodeAt(0) - 48);
-      G.undo = Array.isArray(saved.u) ? saved.u : [];
+      G.board = Int16Array.from(saved.b, dec);
+      G.tray = Array.from(saved.t, dec);
+      G.undo = saved.u.map(([at, t]) => [at, Array.from(t, dec)]);
+      G.moves = saved.m;
       G.done = !!saved.done;
-    } else G.board = deal(id, n);
-    placedAt = new Float64Array(n * n);
-    celebrate = null; pulses = []; flashes = []; tween = null;
+    } else G.board = ENG.deal(D);
+    celebrate = null; pulses = []; flashes = []; tween = null; flights = []; landing.clear(); mark = null;
     count();
     $('#hud-name').textContent = PICS[id].name;
+    slotsEl.innerHTML = '';
     drawTray(); hud();
     fitView(false);
     save();
@@ -124,11 +69,12 @@
 
   function save() {
     if (quitting || !G) return;
-    const enc = g => g < 0 ? '.' : String.fromCharCode(48 + g);
-    let b = '';
-    for (let i = 0; i < G.board.length; i++) b += enc(G.board[i]);
-    keep(SAVE_KEY, { id: G.id, n: G.n, b, t: G.tray.map(enc).join(''), u: G.undo.slice(-400), done: G.done });
+    keep(SAVE_KEY, {
+      v: 2, id: G.id, n: G.n, b: Array.from(G.board, enc).join(''), t: G.tray.map(enc).join(''),
+      u: G.undo.slice(-300).map(([at, t]) => [at, t.map(enc).join('')]), m: G.moves, done: G.done
+    });
   }
+  const enc = g => g < 0 ? '.' : String.fromCharCode(48 + g), dec = ch => ch === '.' ? -1 : ch.charCodeAt(0) - 48;
 
   const doneList = () => load(DONE_KEY, []);
   function markDone() {
@@ -137,120 +83,148 @@
   }
 
   // ---------- moves ----------
-  function fits(g, i) { return g >= 0 && i >= 0 && G.board[i] < 0 && D.cells[i] === g; }
-  function freeSlot() { return G.tray.indexOf(-1); }
+  const free = () => G.slots - G.tray.length, inTray = k => G.tray.filter(g => g === k).length;
 
-  function move(from, to, undoing) {
-    const g = gemAt(from);
-    put(to, g); put(from, -1);
-    if (!isTray(to) && g === D.cells[to]) { wrong--; placedAt[to] = now(); }
-    if (!isTray(from) && g === D.cells[from]) wrong++;
-    if (!undoing) G.undo.push([from, to]);
-    G.sel = null;
-    drawTray(); hud(); need();
-    if (!undoing) {
-      if (wrong === 0) finish();
-      else if (stuck()) { toast('No moves left. Tap Undo to take some back.'); nudge($('#btn-undo')); }
-    }
+  // Every move goes through here. `gone` squares give up their gem, `filled` squares get one of color
+  // k, and the tray becomes `tray`. One move, however many gems, is one Undo.
+  function commit(gone, filled, k, tray) {
+    const at = [];
+    for (const i of gone) { at.push(i, G.board[i]); G.board[i] = -1; }
+    for (const i of filled) { at.push(i, -1); G.board[i] = k; }
+    G.undo.push([at, G.tray]); G.moves++;
+    G.tray = tray;
+    count(); mark = null;
+  }
+  function after(fresh) {
+    drawTray(fresh); hud(); need();
+    if (wrong === 0) finish();
     save();
   }
 
-  // Stuck: nowhere to set a gem aside and nothing that fits any empty square.
-  function stuck() {
-    if (freeSlot() >= 0) return false;
-    const want = new Set();
-    for (let i = 0; i < G.board.length; i++) if (G.board[i] < 0) want.add(D.cells[i]);
-    if (G.tray.some(g => want.has(g))) return false;
-    for (let i = 0; i < G.board.length; i++) if (G.board[i] >= 0 && G.board[i] !== D.cells[i] && want.has(G.board[i])) return false;
-    return true;
+  // Set down as many of the picked-up gems as the space around square i has room for.
+  function setDown(i) {
+    const { k } = G.sel, to = ENG.room(D, G.board, i), tray = G.tray.slice();
+    if (G.sel.tray) {
+      const m = Math.min(to.length, inTray(k)), first = tray.indexOf(k);
+      const from = Array.from({ length: m }, (_, q) => slotSpot(first + q));
+      tray.splice(first, m);
+      to.length = m;
+      commit([], to, k, tray);
+      fly(from, to, k);
+      G.sel = tray.indexOf(k) >= 0 ? { k, tray: true } : null;
+    } else {
+      const from = G.sel.cells.slice(0, to.length), left = G.sel.cells.slice(from.length);
+      to.length = from.length;
+      commit(from, to, k, tray);
+      fly(from, to, k);
+      G.sel = left.length ? { k, cells: ENG.group(D, G.board, left[0]), rest: true } : null;   // what didn't fit stays picked up
+    }
+    after();
+  }
+  // Move as many of the picked-up gems as fit into the tray, next to any of the same color.
+  function setAside() {
+    const { k, cells } = G.sel, m = Math.min(free(), cells.length);
+    if (!m) { toast('The tray is full'); nudge(trayEl); return; }
+    const from = cells.slice(0, m), tray = G.tray.slice(), last = tray.lastIndexOf(k), at = last < 0 ? tray.length : last + 1;
+    tray.splice(at, 0, ...new Array(m).fill(k));
+    commit(from, [], k, tray);
+    G.sel = null;
+    after({ at, m });
+    fly(from, from.map((_, q) => slotSpot(at + q)), k);
+    if (m < cells.length) toast(`${m} of ${cells.length} fit in the tray`);
   }
 
   function undo() {
-    if (!G || G.done || !G.undo.length) { if (G && !G.done) toast('Nothing to undo'); return; }
-    const [from, to] = G.undo.pop();
-    move(to, from, true);
+    if (!G || G.done) return;
+    if (!G.undo.length) { toast('Nothing to undo'); return; }
+    const [at, tray] = G.undo.pop();
+    for (let q = at.length - 2; q >= 0; q -= 2) G.board[at[q]] = at[q + 1];
+    G.tray = tray; G.sel = null; G.moves--;
+    flights = []; landing.clear(); mark = null;
+    count(); drawTray(); hud(); need(); save();
   }
 
-  function select(p) {
-    G.sel = G.sel === p ? null : p;
-    drawTray(); need();
-  }
+  function pick(sel) { G.sel = sel; mark = null; drawTray(); need(); }
 
   // ---------- taps ----------
   let tipsLeft = 2;
   function tapSquare(i) {
     if (!G || G.done) return;
-    const g = G.board[i];
+    const g = G.board[i], sel = G.sel;
     if (g >= 0) {
-      if (g === D.cells[i]) { if (G.sel !== null) select(G.sel); return; }  // already home
-      select(i);
+      // a gem that's home puts things back down; a picked-up one does too; any other is picked up with its patch
+      if (g === D.cells[i] || (sel && sel.cells && sel.cells.indexOf(i) >= 0)) pick(null);
+      else pick({ k: g, cells: ENG.group(D, G.board, i) });
       return;
     }
     // an empty square
-    if (G.sel !== null) {
-      const s = gemAt(G.sel);
-      if (s === D.cells[i]) move(G.sel, i);
+    if (sel) {
+      if (sel.k === D.cells[i]) setDown(i);
       else {
         flashes.push({ i, t0: now() }); need();
-        if (tipsLeft > 0) { tipsLeft--; toast('That square needs a gem of its own color'); }
+        if (tipsLeft > 0) { tipsLeft--; toast('That square needs gems of its own color'); }
       }
       return;
     }
-    // Nothing picked up: pick up the nearest gem that fits here. Tap the square again to set it down.
-    const p = closestFit(D.cells[i], i);
-    if (p === null) { toast('No gem for this square is loose yet'); return; }
-    select(p);
-    if (!isTray(p)) pulses.push({ i: p, t0: now() });
+    // Nothing picked up: pick up gems that fit here. Tap the square again to set them down.
+    const s = bestFit(i);
+    if (!s) return;
+    pick(s);
+    if (s.cells) pulses.push({ i: s.cells[0], t0: now() });
   }
-  function closestFit(k, near) {
-    const s = G.tray.indexOf(k);
-    if (s >= 0) return trayPlace(s);
-    const n = G.n, cx = near % n, cy = Math.floor(near / n);
-    let best = null, bd = Infinity;
+  // Gems for the space at square i: the tray's first, else the patch that fills the most, else the nearest.
+  function bestFit(i) {
+    const k = D.cells[i], n = G.n;
+    if (inTray(k)) return { k, tray: true };
+    const want = ENG.room(D, G.board, i).length, seen = new Set();
+    let best = null, bs = 0, bd = Infinity;
     for (let j = 0; j < G.board.length; j++) {
-      if (G.board[j] !== k || D.cells[j] === k) continue;
-      const d = Math.hypot(j % n - cx, Math.floor(j / n) - cy);
-      if (d < bd) { bd = d; best = j; }
+      if (G.board[j] !== k || D.cells[j] === k || seen.has(j)) continue;
+      const cells = ENG.group(D, G.board, j), near = t => Math.hypot(t % n - i % n, Math.floor(t / n) - Math.floor(i / n));
+      let at = j;
+      for (const t of cells) { seen.add(t); if (near(t) < near(at)) at = t; }
+      const size = Math.min(cells.length, want), d = near(at);
+      if (size > bs || (size === bs && d < bd)) { bs = size; bd = d; best = at; }
     }
-    return best;
+    return best === null ? null : { k, cells: ENG.group(D, G.board, best) };
   }
-  function tapSlot(s) {
+  function tapTray(s) {
     if (!G || G.done) return;
-    const p = trayPlace(s);
-    if (G.tray[s] >= 0) { select(p); return; }
-    if (G.sel !== null && !isTray(G.sel)) move(G.sel, p);
-    else if (G.sel !== null) select(G.sel);
-  }
-  function tapTray() {
-    if (!G || G.done || G.sel === null || isTray(G.sel)) return;
-    const s = freeSlot();
-    if (s < 0) { toast('The tray is full'); nudge(trayEl); return; }
-    move(G.sel, trayPlace(s));
+    const g = s < G.tray.length ? G.tray[s] : -1, sel = G.sel;
+    // With gems just picked up, anywhere on the tray takes them. Ones left over from a move only go on an
+    // empty part, so a tap on a gem in the tray still picks that up.
+    if (sel && sel.cells && (g < 0 || (free() && !sel.rest))) { setAside(); return; }
+    if (g < 0 || (sel && sel.tray && sel.k === g)) { if (sel && sel.tray) pick(null); return; }
+    pick({ k: g, tray: true });
   }
 
   // ---------- top bar and tray ----------
   let gemSrc = {};
-  function gemURL(hex) { return gemSrc[hex] || (gemSrc[hex] = ART.gem(hex, 96).toDataURL('image/png')); }
-  function drawTray() {
+  function gemURL(hex) { return gemSrc[hex] || (gemSrc[hex] = ART.octa(hex, 96).toDataURL('image/png')); }
+  // fresh: the gems that have just arrived, { at, m }, which drop in one after another
+  function drawTray(fresh) {
     if (!G) { slotsEl.innerHTML = ''; return; }
-    if (slotsEl.children.length !== TRAY) {
-      slotsEl.innerHTML = Array.from({ length: TRAY }, (_, s) => `<button type="button" class="slot" data-s="${s}"></button>`).join('');
+    if (slotsEl.children.length !== G.slots) {
+      slotsEl.innerHTML = Array.from({ length: G.slots }, (_, s) => `<button type="button" class="slot" data-s="${s}"></button>`).join('');
     }
+    const lifted = !!(G.sel && G.sel.cells), used = G.tray.length, kinds = {};
     [...slotsEl.children].forEach((b, s) => {
-      const g = G.tray[s], had = b.dataset.g || '', cur = g >= 0 ? String(g) : '';
-      if (had !== cur) {
+      const g = s < used ? G.tray[s] : -1, cur = g >= 0 ? String(g) : '', isNew = fresh && s >= fresh.at && s < fresh.at + fresh.m;
+      if ((b.dataset.g || '') !== cur || isNew) {
         b.innerHTML = g >= 0 ? `<img alt="" src="${gemURL(D.palette[g].hex)}">` : '';
+        if (isNew) { b.firstChild.className = 'drop'; b.firstChild.style.animationDelay = (calm ? 0 : FLY - 90 + lag(s - fresh.at, fresh.m)) + 'ms'; }
         b.dataset.g = cur;
       }
-      b.classList.toggle('on', G.sel === trayPlace(s));
-      b.setAttribute('aria-label', g >= 0 ? `Gem ${g + 1}` : 'Empty slot');
+      b.classList.toggle('on', !!(G.sel && G.sel.tray && g === G.sel.k));
+      b.setAttribute('aria-label', g >= 0 ? `Gem, color ${g + 1}` : 'Empty slot');
+      if (g >= 0) kinds[g] = 1;
     });
-    const used = G.tray.filter(g => g >= 0).length, lifted = G.sel !== null && !isTray(G.sel);
-    trayEl.classList.toggle('want', lifted && used < TRAY);
-    trayEl.classList.toggle('full', used === TRAY);
-    tip.textContent = lifted ? (used < TRAY ? 'Tap a square of its color, or tap here to set it aside' : 'The tray is full: find a square of its color')
-      : G.sel !== null ? 'Tap an empty square of its color'
-      : used ? `${used} of ${TRAY} slots used` : 'Tap a gem that sits on the wrong color';
+    trayEl.classList.toggle('want', lifted && free() > 0);
+    trayEl.classList.toggle('full', !free());
+    const m = lifted ? G.sel.cells.length : 0, they = m === 1 ? 'it' : 'them';
+    tip.textContent = lifted ? (free() ? `${m} picked up. Tap an empty square of that color, or tap here to hold ${they}` : 'The tray is full: find empty squares of that color')
+      : G.sel ? 'Tap an empty square of that color'
+      : used ? `${used} of ${G.slots} slots used` : 'Tap any gem that sits on the wrong color';
   }
   function hud() {
     $('#count').textContent = G ? (G.done ? 'Done' : `${wrong} to sort`) : '';
@@ -265,47 +239,61 @@
     el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 260 });
   }
 
-  // A good next move: a gem that fits an empty square, or else a misplaced gem to lift.
+  // Shows a good next move: which gems to pick up, and where they go.
   function hint() {
     if (!G || G.done) return;
     clearHint();
-    const n = G.n, mx = (W / 2 - ox) / cs, my = (H / 2 - oy) / cs;
-    const dist = i => Math.hypot(i % n + .5 - mx, Math.floor(i / n) + .5 - my);
-    let gem = null, to = -1, bd = Infinity;
-    for (let i = 0; i < G.board.length; i++) {
-      if (G.board[i] >= 0) continue;
-      const k = D.cells[i], s = G.tray.indexOf(k);
-      if (s >= 0) { gem = trayPlace(s); to = i; break; }
-      const d = dist(i);
-      if (d < bd) { const p = closestFit(k, i); if (p !== null) { bd = d; gem = p; to = i; } }
-    }
-    if (gem === null) {
-      if (freeSlot() < 0) { toast('No moves left. Tap Undo to take some back.'); return; }
-      for (let i = 0; i < G.board.length; i++) {
-        if (G.board[i] < 0 || G.board[i] === D.cells[i]) continue;
-        const d = dist(i);
-        if (d < bd) { bd = d; gem = i; }
-      }
-      if (gem === null) return;
-      toast('Lift this gem into the tray');
-    }
-    // show both ends of the move
-    const pts = [gem, to].filter(p => p >= 0);
+    const h = ENG.hint(D, G.board, G.tray);
+    if (!h) return;
+    if (G.sel) pick(null);
+    const n = G.n, from = h.from === 'tray' ? [] : ENG.group(D, G.board, h.from), to = h.to === 'tray' ? [] : ENG.room(D, G.board, h.to);
+    if (h.to === 'tray') toast(from.length > 1 ? 'Lift these gems into the tray' : 'Lift this gem into the tray');
+    const pts = [h.from, h.to].filter(p => p !== 'tray');
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const p of pts) { const c = p % n, r = Math.floor(p / n); x0 = Math.min(x0, c); y0 = Math.min(y0, r); x1 = Math.max(x1, c + 1); y1 = Math.max(y1, r + 1); }
-    const span = Math.max(x1 - x0, y1 - y0) + 4;
-    const zc = clamp(Math.min(Math.max(cs, 28), Math.min(W, H) / span), fitCs, maxCs);
-    goTo(clampView({ cs: zc, ox: W / 2 - (x0 + x1) / 2 * zc, oy: H / 2 - (y0 + y1) / 2 * zc }));
+    const inView = ox + x0 * cs >= 0 && oy + y0 * cs >= 0 && ox + x1 * cs <= W && oy + y1 * cs <= H;
+    if (!inView) {
+      const zc = clamp(Math.min(cs, Math.min(W, H) / (Math.max(x1 - x0, y1 - y0) + 4)), fitCs, maxCs);
+      goTo(clampView({ cs: zc, ox: W / 2 - (x0 + x1) / 2 * zc, oy: H / 2 - (y0 + y1) / 2 * zc }));
+    }
+    mark = { from, to, t0: now() };
     for (const p of pts) pulses.push({ i: p, t0: now() + 250 });
-    if (isTray(gem)) { const b = slotsEl.children[slotOf(gem)]; b.classList.add('hint'); hintTimer = setTimeout(clearHint, 1600); }
+    if (h.from === 'tray') [...slotsEl.children].forEach((b, s) => { if (G.tray[s] === h.k) b.classList.add('hint'); });
+    hintTimer = setTimeout(clearHint, MARK);
+    need();
   }
   let hintTimer = 0;
-  function clearHint() { clearTimeout(hintTimer); slotsEl.querySelectorAll('.hint').forEach(b => b.classList.remove('hint')); }
+  function clearHint() { clearTimeout(hintTimer); mark = null; need(); slotsEl.querySelectorAll('.hint').forEach(b => b.classList.remove('hint')); }
 
   // ---------- the view: cs is the size of one square in CSS pixels, ox/oy where the picture starts ----------
   let W = 0, H = 0, dpr = 1, cs = 10, ox = 0, oy = 0, fitCs = 10, maxCs = 60;
   let tween = null, celebrate = null, pulses = [], flashes = [];
   let raf = 0, accent = '#ffcf4a';
+
+  // ---------- gems on the move ----------
+  // Flights are only for show: the board already has the gem. landing says when a square's gem has arrived.
+  const FLY = 260, MARK = 2200;
+  let flights = [], mark = null;
+  const landing = new Map();
+  const lag = (q, m) => q * Math.min(16, 220 / m);
+  // Where a tray slot is, in canvas pixels.
+  function slotSpot(s) {
+    const b = slotsEl.children[s], r = cv.getBoundingClientRect();
+    if (!b) return { x: W / 2, y: H };
+    const q = b.getBoundingClientRect();
+    return { x: q.left - r.left + q.width / 2, y: q.top - r.top + q.height / 2 };
+  }
+  // from and to are squares or spots, one for each gem.
+  function fly(from, to, k) {
+    if (calm) return;
+    const t = now();
+    from.forEach((a, q) => {
+      const t0 = t + lag(q, from.length), b = to[q];
+      flights.push({ k, a, b, t0 });
+      if (typeof b === 'number') landing.set(b, t0 + FLY);
+    });
+    need();
+  }
 
   function sizeCanvas() {
     const r = board.getBoundingClientRect();
@@ -317,7 +305,7 @@
     if (!G) { need(); return; }
     fitCs = Math.max(2, (Math.min(W, H) - 36) / G.n);
     maxCs = Math.max(fitCs * 1.5, 58);
-    if (wasFit || cs < fitCs) fitView(false);
+    if (wasFit || cs < fitCs || G.done) fitView(false);
     else { const v = clampView({ cs, ox: W / 2 - cx * cs, oy: H / 2 - cy * cs }); ox = v.ox; oy = v.oy; }
     need();
   }
@@ -345,11 +333,31 @@
 
   // ---------- drawing ----------
   const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-  const back = t => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
   let look = null, lookFor = null;
   function makeLook() {
     lookFor = D;
-    look = D.palette.map(p => ({ tile: ART.mix(p.hex, 'w', .22), hole: ART.mix(p.hex, 'k', .28), gem: ART.gem(p.hex, 128) }));
+    look = D.palette.map(p => ({ tile: p.hex, hole: ART.mix(p.hex, 'k', .42), rim: ART.mix(p.hex, 'w', .3), gem: ART.octa(p.hex, 128) }));
+  }
+  function octPath(x, y, r) {
+    const h = r * .4142;
+    ctx.beginPath(); ctx.moveTo(x - h, y - r); ctx.lineTo(x + h, y - r); ctx.lineTo(x + r, y - h); ctx.lineTo(x + r, y + h);
+    ctx.lineTo(x + h, y + r); ctx.lineTo(x - h, y + r); ctx.lineTo(x - r, y + h); ctx.lineTo(x - r, y - h); ctx.closePath();
+  }
+  // A line around a patch of squares.
+  function outline(cells, color, width) {
+    const n = G.n, set = new Set(cells), path = () => {
+      ctx.beginPath();
+      for (const i of cells) {
+        const c = i % n, x = ox + c * cs, y = oy + Math.floor(i / n) * cs;
+        if (!set.has(i - n)) { ctx.moveTo(x, y); ctx.lineTo(x + cs, y); }
+        if (!set.has(i + n)) { ctx.moveTo(x, y + cs); ctx.lineTo(x + cs, y + cs); }
+        if (c === 0 || !set.has(i - 1)) { ctx.moveTo(x, y); ctx.lineTo(x, y + cs); }
+        if (c === n - 1 || !set.has(i + 1)) { ctx.moveTo(x + cs, y); ctx.lineTo(x + cs, y + cs); }
+      }
+    };
+    ctx.lineCap = 'round';
+    path(); ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = width + 2.5; ctx.stroke();
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
   }
   function need() { if (!raf) raf = requestAnimationFrame(draw); }
 
@@ -377,41 +385,45 @@
 
     const c0 = Math.max(0, Math.floor(-ox / cs)), c1 = Math.min(n - 1, Math.floor((W - ox) / cs));
     const r0 = Math.max(0, Math.floor(-oy / cs)), r1 = Math.min(n - 1, Math.floor((H - oy) / cs));
-    const gap = cs > 6 ? Math.min(1, cs * .06) : 0;
-    const selG = G.sel !== null && !G.done ? gemAt(G.sel) : -1;
-    const glow = .55 + .45 * Math.sin(t / 260);
-    if (selG >= 0) again = true;
+    const gap = cs > 8 ? Math.min(1, cs * .04) : 0;
+    const selK = G.sel && !G.done ? G.sel.k : -1, glow = .5 + .5 * Math.sin(t / 260);
+    if (selK >= 0) again = true;
     for (let r = r0; r <= r1; r++) {
       for (let c = c0; c <= c1; c++) {
-        const i = r * n + c, k = D.cells[i], g = G.board[i], x = ox + c * cs, y = oy + r * cs;
-        if (g === k) {
-          const dt = t - placedAt[i];
-          if (dt < 260) {
-            const s = back(clamp(dt / 260, 0, 1)) * .95 + .05, z = cs * s;
-            ctx.fillStyle = look[k].tile; ctx.fillRect(x + gap, y + gap, cs - 2 * gap, cs - 2 * gap);
-            ctx.drawImage(look[k].gem, x + (cs - z) / 2, y + (cs - z) / 2, z, z);
-            again = true;
-          } else ctx.drawImage(look[k].gem, x, y, cs, cs);
-          continue;
-        }
-        // the square's own color shows around a gem that doesn't belong, or fills an empty square
-        ctx.fillStyle = look[k].tile;
-        ctx.fillRect(x + gap, y + gap, cs - 2 * gap, cs - 2 * gap);
-        if (g >= 0) {
-          const on = G.sel === i, z = cs * (on ? .9 : .66);
-          ctx.drawImage(look[g].gem, x + (cs - z) / 2, y + (cs - z) / 2 - (on ? cs * .06 : 0), z, z);
-          if (on) { ctx.strokeStyle = accent; ctx.lineWidth = Math.max(2, cs * .1); ctx.strokeRect(x + 1, y + 1, cs - 2, cs - 2); }
-        } else {
-          // a hole: darker in the middle
-          const h = cs * .26;
-          ctx.fillStyle = look[k].hole; ctx.globalAlpha = .5;
-          ctx.fillRect(x + h, y + h, cs - 2 * h, cs - 2 * h); ctx.globalAlpha = 1;
-          if (selG === k) {
-            ctx.strokeStyle = accent; ctx.globalAlpha = glow; ctx.lineWidth = Math.max(2, cs * .12);
-            ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3); ctx.globalAlpha = 1;
-          }
+        const i = r * n + c, k = D.cells[i], x = ox + c * cs, y = oy + r * cs;
+        let g = G.board[i];
+        if (landing.has(i)) { if (t < landing.get(i)) g = -1; else landing.delete(i); }
+        // the square's own color, seen around the gem's cut corners
+        ctx.fillStyle = look[k].tile; ctx.fillRect(x, y, cs - gap, cs - gap);
+        if (g >= 0) { ctx.drawImage(look[g].gem, x, y, cs, cs); continue; }
+        // empty: a dark socket the shape of a gem
+        octPath(x + cs / 2, y + cs / 2, cs * .38);
+        ctx.fillStyle = look[k].hole; ctx.fill();
+        ctx.lineWidth = Math.max(.7, cs * .05); ctx.strokeStyle = look[k].rim; ctx.stroke();
+        if (selK === k) {
+          octPath(x + cs / 2, y + cs / 2, cs * .38);
+          ctx.globalAlpha = .35 + .65 * glow; ctx.strokeStyle = accent; ctx.lineWidth = Math.max(1.5, cs * .12); ctx.stroke(); ctx.globalAlpha = 1;
         }
       }
+    }
+    if (G.sel && G.sel.cells && !G.done) outline(G.sel.cells, accent, Math.max(2, cs * .13));
+    if (mark) {
+      if (t - mark.t0 > MARK) mark = null;
+      else {
+        ctx.globalAlpha = .4 + .6 * glow;
+        if (mark.from.length) outline(mark.from, accent, Math.max(2, cs * .13));
+        if (mark.to.length) outline(mark.to, '#ffffff', Math.max(2, cs * .13));
+        ctx.globalAlpha = 1; again = true;
+      }
+    }
+    if (flights.length) {
+      const spot = p => typeof p === 'number' ? { x: ox + (p % n + .5) * cs, y: oy + (Math.floor(p / n) + .5) * cs } : p;
+      flights = flights.filter(f => t < f.t0 + FLY);
+      for (const f of flights) {
+        const e = ease(clamp((t - f.t0) / FLY, 0, 1)), a = spot(f.a), b = spot(f.b);
+        ctx.drawImage(look[f.k].gem, a.x + (b.x - a.x) * e - cs / 2, a.y + (b.y - a.y) * e - cs / 2, cs, cs);
+      }
+      again = true;
     }
     pulses = pulses.filter(p => t - p.t0 < 1400);
     for (const p of pulses) {
@@ -464,9 +476,9 @@
     fitView(true);
     const stars = [];
     for (let k = 0; k < 26; k++) stars.push({ x: Math.random(), y: Math.random(), d: Math.random() * .6 });
-    celebrate = { t0: now() + 300, stars };
+    celebrate = { t0: now() + 600, stars };
     need();
-    setTimeout(showDone, 1900);
+    setTimeout(showDone, 2300);
   }
 
   // ---------- touch, mouse and pinch: one finger moves the picture or taps, two fingers zoom ----------
@@ -517,7 +529,7 @@
     if (!moved && now() - downAt < 500 && e.type === 'pointerup') {
       const i = cellAt(p.x, p.y);
       if (i >= 0) tapSquare(i);
-      else if (G && G.sel !== null) select(G.sel);
+      else if (G && G.sel) pick(null);
     }
     mode = null; pinch = null;
   }
@@ -535,7 +547,7 @@
   // ---------- buttons ----------
   trayEl.addEventListener('click', e => {
     const b = e.target.closest('.slot');
-    if (b) tapSlot(+b.dataset.s); else tapTray();
+    tapTray(b ? +b.dataset.s : Infinity);
   });
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-hint').addEventListener('click', hint);
@@ -573,7 +585,7 @@
     const cnt = PICS.filter(p => done.indexOf(p.id + ':' + sz.n) >= 0).length;
     openSheet(`
       <h2>Sparkle Sort</h2>
-      <p class="lede">Lots of gems sit on the wrong color. Tap one to pick it up, then tap an empty square of its color, or the tray to hold it for later. The tray has ${TRAY} slots, so plan ahead. Pinch with two fingers to zoom.</p>
+      <p class="lede">Every gem starts on the wrong color, and the corners of each square show the color it needs. Tap a gem to pick it up with every gem of its color it's touching. Then tap an empty square of that color, or the tray to hold them. As many move as there's room for, and the tray holds ${ENG.slots(sz.n)} at this size. Pinch with two fingers to zoom.</p>
       <div class="seg" role="group" aria-label="Picture size">${SIZES.map(s => `<button type="button" data-size="${s.key}" class="${s.key === size ? 'on' : ''}" aria-pressed="${s.key === size}">${s.name}<small>${s.n} by ${s.n}</small></button>`).join('')}</div>
       <div class="pics">${PICS.map(p => `<button type="button" class="pic" data-pic="${p.id}"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">${done.indexOf(p.id + ':' + sz.n) >= 0 ? TICK : ''}<span>${esc(p.name)}</span></button>`).join('')}</div>
       <p class="stats">${cnt ? `You've sorted ${cnt} of ${PICS.length} pictures at this size.` : `${PICS.length} pictures to sort.`}</p>
@@ -598,7 +610,7 @@
     openSheet(`
       <img class="done-art" alt="" src="${thumb(G.id, G.n, 360)}">
       <h2>All sorted!</h2>
-      <p class="lede">Every gem in ${esc(PICS[G.id].name)} is on its own color, in ${G.undo.length} moves.</p>
+      <p class="lede">Every gem in ${esc(PICS[G.id].name)} is on its own color, in ${G.moves} moves.</p>
       <p class="stats">You've sorted ${cnt} of ${PICS.length} pictures${sz ? ' at ' + sz.name.toLowerCase() + ' size' : ''}.</p>
       <div class="row">
         <button class="primary" data-act="new">New picture</button>
@@ -640,14 +652,14 @@
 
   // ---------- start ----------
   // A saved picture is only here when the page reloaded mid-game (the menu clears it), so pick it back up.
-  // It must hold exactly the picture's gems, or it's from an older version of the game and is dropped.
+  // One from the older rules, or that doesn't hold exactly the picture's gems, is dropped.
   function fitsPicture(sv) {
-    if (!sv || !PICS[sv.id] || !SIZES.some(s => s.n === sv.n) || typeof sv.b !== 'string' || sv.b.length !== sv.n * sv.n ||
-        typeof sv.t !== 'string' || sv.t.length !== TRAY) return false;
-    const d = sortGrid(sv.id, sv.n), left = d.palette.map(p => p.count);
+    if (!sv || sv.v !== 2 || !PICS[sv.id] || !SIZES.some(s => s.n === sv.n) || typeof sv.b !== 'string' || sv.b.length !== sv.n * sv.n ||
+        typeof sv.t !== 'string' || sv.t.length > ENG.slots(sv.n) || !Array.isArray(sv.u) || !(sv.m >= 0)) return false;
+    const left = ENG.grid(sv.id, sv.n).palette.map(p => p.count);
     for (const ch of sv.b + sv.t) {
       if (ch === '.') continue;
-      const g = ch.charCodeAt(0) - 48;
+      const g = dec(ch);
       if (!(g >= 0 && g < left.length) || --left[g] < 0) return false;
     }
     return left.every(v => v === 0);
@@ -669,5 +681,5 @@
     } catch (e) { /* not allowed here */ }
   }
 
-  window.__sort = { get state() { return G; }, get grid() { return D; }, get wrong() { return wrong; }, start, tapSquare, tapSlot, tapTray, undo, hint, stuck, get view() { return { cs, ox, oy, W, H, fitCs }; } };
+  window.__sort = { get state() { return G; }, get grid() { return D; }, get wrong() { return wrong; }, start, tapSquare, tapTray, undo, hint, get view() { return { cs, ox, oy, W, H, fitCs }; } };
 })();
