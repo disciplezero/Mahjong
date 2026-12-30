@@ -585,7 +585,7 @@
     const cnt = PICS.filter(p => done.indexOf(p.id + ':' + sz.n) >= 0).length;
     openSheet(`
       <h2>Sparkle Sort</h2>
-      <p class="lede">Every gem starts on the wrong color, and the corners of each square show the color it needs. Tap a gem to pick it up with every gem of its color it's touching. Then tap an empty square of that color, or the tray to hold them. As many move as there's room for, and the tray holds ${ENG.slots(sz.n)} at this size. Pinch with two fingers to zoom.</p>
+      <p class="lede">Every gem starts on the wrong color. The corners of each square show the color it needs. Tap a gem to pick up all the touching gems of its color, then tap an empty square of that color, or the tray to hold them. The tray fits ${ENG.slots(sz.n)} at this size.</p>
       <div class="seg" role="group" aria-label="Picture size">${SIZES.map(s => `<button type="button" data-size="${s.key}" class="${s.key === size ? 'on' : ''}" aria-pressed="${s.key === size}">${s.name}<small>${s.n} by ${s.n}</small></button>`).join('')}</div>
       <div class="pics">${PICS.map(p => `<button type="button" class="pic" data-pic="${p.id}"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">${done.indexOf(p.id + ':' + sz.n) >= 0 ? TICK : ''}<span>${esc(p.name)}</span></button>`).join('')}</div>
       <p class="stats">${cnt ? `You've sorted ${cnt} of ${PICS.length} pictures at this size.` : `${PICS.length} pictures to sort.`}</p>
