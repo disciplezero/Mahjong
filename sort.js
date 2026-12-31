@@ -201,7 +201,7 @@
     [...slotsEl.children].forEach((b, s) => {
       const g = s < used ? G.tray[s] : -1, cur = g >= 0 ? String(g) : '', isNew = fresh && s >= fresh.at && s < fresh.at + fresh.m;
       if ((b.dataset.g || '') !== cur || isNew) {
-        b.innerHTML = g >= 0 ? `<img alt="" class="${ART.light(D.palette[g].hex) ? 'pale' : ''}" src="${gemURL(D.palette[g].hex)}">` : '';
+        b.innerHTML = g >= 0 ? `<img alt="" class="${pale(D.palette[g].hex) ? 'pale' : ''}" src="${gemURL(D.palette[g].hex)}">` : '';
         if (isNew) { b.firstChild.classList.add('drop'); b.firstChild.style.animationDelay = (calm ? 0 : FLY - 90 + lag(s - fresh.at, fresh.m)) + 'ms'; }
         b.dataset.g = cur;
       }
@@ -297,13 +297,15 @@
     lookFor = D;
     look = D.palette.map(p => ({ tile: p.hex, hole: ART.mix(p.hex, 'k', .42), gem: ART.octa(p.hex, 128), lit: litGem(p.hex) }));
   }
+  // Nearly white: a gem that can't get any brighter.
+  const pale = hex => { const v = parseInt(hex.slice(1), 16); return (v >> 16 & 255) * .299 + (v >> 8 & 255) * .587 + (v & 255) * .114 > 205; };
   // The same gem catching the light, or a shade deeper when it's pale already, for the ones picked up.
   function litGem(hex) {
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const g = c.getContext('2d');
     g.drawImage(ART.octa(hex, 128), 0, 0);
     g.globalCompositeOperation = 'source-atop';
-    g.fillStyle = ART.light(hex) ? 'rgba(20,20,50,.34)' : 'rgba(255,255,255,.44)'; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = pale(hex) ? 'rgba(20,20,50,.34)' : 'rgba(255,255,255,.44)'; g.fillRect(0, 0, 128, 128);
     return c;
   }
   function octPath(x, y, r) {
