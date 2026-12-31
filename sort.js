@@ -160,29 +160,8 @@
       return;
     }
     // an empty square
-    if (sel) {
-      if (sel.k === D.cells[i]) setDown(i); else shake();
-      return;
-    }
-    // Nothing picked up: pick up gems that fit here. Tap the square again to set them down.
-    const s = bestFit(i);
-    if (s) pick(s);
-  }
-  // Gems for the space at square i: the tray's first, else the patch that fills the most, else the nearest.
-  function bestFit(i) {
-    const k = D.cells[i], n = G.n;
-    if (inTray(k)) return { k, tray: true };
-    const want = ENG.room(D, G.board, i).length, seen = new Set();
-    let best = null, bs = 0, bd = Infinity;
-    for (let j = 0; j < G.board.length; j++) {
-      if (G.board[j] !== k || D.cells[j] === k || seen.has(j)) continue;
-      const cells = ENG.group(D, G.board, j), near = t => Math.hypot(t % n - i % n, Math.floor(t / n) - Math.floor(i / n));
-      let at = j;
-      for (const t of cells) { seen.add(t); if (near(t) < near(at)) at = t; }
-      const size = Math.min(cells.length, want), d = near(at);
-      if (size > bs || (size === bs && d < bd)) { bs = size; bd = d; best = at; }
-    }
-    return best === null ? null : { k, cells: ENG.group(D, G.board, best) };
+    if (sel) { if (sel.k === D.cells[i]) setDown(i); else shake(); }
+    // With nothing picked up an empty square does nothing: finding its gems is the player's job.
   }
   function tapTray(s) {
     if (!G || G.done) return;

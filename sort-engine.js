@@ -105,7 +105,7 @@
     }
     return b;
   }
-  const DEAL = { steps: 40, hot: .7, cool: .2 }   // swaps per square, and how choosy they are at the start and end;
+  const DEAL = { steps: 40, hot: .7, cool: .2 };   // swaps per square, and how choosy they are at the start and end
 
   // ---------- groups ----------
   // Squares reached from i, nearest first, stepping up, down and sideways over squares that pass.
