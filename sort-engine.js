@@ -133,42 +133,5 @@
     return spread(D.n, i, t => D.cells[t] === k && (b[t] < 0 || b[t] === k)).filter(t => b[t] < 0);
   }
 
-  // ---------- a good next move ----------
-  // Returns { from: 'tray' or a square, k, to: a square or 'tray', size }, or null when all is sorted.
-  // Setting down is preferred when it's worth it; lifting looks for the squares it would free that
-  // most gems could then go to.
-  function hint(D, b, tray) {
-    const N = b.length, seenG = new Uint8Array(N), seenR = new Uint8Array(N), groups = [], rooms = [];
-    for (let i = 0; i < N; i++) {
-      if (b[i] < 0) { if (!seenR[i]) { const r = room(D, b, i); r.forEach(t => { seenR[t] = 1; }); rooms.push(r); } }
-      else if (b[i] !== D.cells[i] && !seenG[i]) { const g = group(D, b, i); g.forEach(t => { seenG[t] = 1; }); groups.push(g); }
-    }
-    const biggest = {};      // per color, the most gems one pickup can bring
-    for (const g of groups) { const k = b[g[0]]; if (!(biggest[k] && biggest[k].size >= g.length)) biggest[k] = { size: g.length, from: g[0] }; }
-    const held = {};
-    for (const k of tray) held[k] = (held[k] || 0) + 1;
-    let put = null;
-    for (const r of rooms) {
-      const k = D.cells[r[0]];
-      for (const [have, from, extra] of [[held[k] || 0, 'tray', .5], [biggest[k] ? biggest[k].size : 0, biggest[k] && biggest[k].from, 0]]) {
-        const size = Math.min(have, r.length), v = size + extra;
-        if (size && (!put || v > put.v)) put = { from, k, to: r[0], size, v };
-      }
-    }
-    const free = slots(D.n) - tray.length;
-    if (free > 0 && !(put && put.size >= 4)) {
-      let lift = null;
-      for (const g of groups) {
-        const size = Math.min(free, g.length), opens = {};
-        for (let q = 0; q < size; q++) { const k = D.cells[g[q]]; opens[k] = (opens[k] || 0) + 1; }
-        let v = 0;
-        for (const k in opens) v += Math.min(opens[k], Math.max(biggest[k] ? biggest[k].size : 0, held[k] || 0));
-        if (!lift || v > lift.v) lift = { from: g[0], k: b[g[0]], to: 'tray', size, v };
-      }
-      if (lift && (!put || (lift.v > put.size * 1.5 && free >= 4))) return lift;
-    }
-    return put;
-  }
-
-  root.SortEngine = { slots, grid, deal, group, room, hint, dist };
+  root.SortEngine = { slots, grid, deal, group, room, dist };
 })(typeof self !== 'undefined' ? self : this);

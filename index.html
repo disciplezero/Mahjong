@@ -273,7 +273,7 @@ h1{margin:0;font:600 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Geo
     g.fillStyle = '#cfc7b3'; g.fillRect(0, 0, c.width, c.height);
     for (let i = 0; i < d.cells.length; i++) {
       const x = (i % n) * s, y = Math.floor(i / n) * s, k = d.cells[i], h = (i * 7919) % 11;
-      g.fillStyle = d.palette[k].hex; g.fillRect(x, y, s - .5, s - .5);
+      g.fillStyle = d.palette[k].hex; g.fillRect(Math.floor(x), Math.floor(y), Math.ceil(s) + 1, Math.ceil(s) + 1);
       if (h) g.drawImage(A.octa(h > 4 ? d.palette[k].hex : d.palette[(k + (Math.floor(i / 2) % 3) + 1) % P].hex, 64), x, y, s, s);
       else { g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x + s * .25, y + s * .25, s * .5, s * .5); }
     }
