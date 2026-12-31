@@ -55,7 +55,7 @@
       G.moves = saved.m;
       G.done = !!saved.done;
     } else G.board = ENG.deal(D);
-    celebrate = null; tween = null; flights = []; landing.clear(); shook = -1e9;
+    celebrate = null; tween = null; stopFlights(); shook = -1e9;
     count();
     board.setAttribute('aria-label', PICS[id].name);
     slotsEl.innerHTML = '';
@@ -94,31 +94,32 @@
     G.tray = tray;
     count();
   }
-  function after(fresh) {
-    drawTray(fresh); hud(); need();
-    if (wrong === 0) finish();
+  // Redraw after a move that takes `ms` to play out. The last one waits for its gems to land.
+  function after(ms) {
+    drawTray(); need();
+    if (wrong === 0) finish(ms); else hud();
     save();
   }
 
   // Set down as many of the picked-up gems as the space around square i has room for.
   function setDown(i) {
     const { k } = G.sel, to = ENG.room(D, G.board, i), tray = G.tray.slice();
+    let ms;
     if (G.sel.tray) {
-      const m = Math.min(to.length, inTray(k)), first = tray.indexOf(k);
-      const from = Array.from({ length: m }, (_, q) => slotSpot(first + q));
-      tray.splice(first, m);
+      const have = inTray(k), m = Math.min(to.length, have), end = tray.indexOf(k) + have;
       to.length = m;
+      tray.splice(end - m, m);
       commit([], to, k, tray);
-      fly(from, to, k);
-      G.sel = tray.indexOf(k) >= 0 ? { k, tray: true } : null;
+      ms = travel({ k, to, slots: slotRun(end - 1, m, -1), was: G.undo[G.undo.length - 1][1] });
+      G.sel = m < have ? { k, tray: true } : null;
     } else {
       const from = G.sel.cells.slice(0, to.length), left = G.sel.cells.slice(from.length);
       to.length = from.length;
       commit(from, to, k, tray);
-      fly(from, to, k);
+      ms = travel({ k, from, to });
       G.sel = left.length ? { k, cells: ENG.group(D, G.board, left[0]), rest: true } : null;   // what didn't fit stays picked up
     }
-    after();
+    after(ms);
   }
   // Move as many of the picked-up gems as fit into the tray, next to any of the same color.
   function setAside() {
@@ -128,17 +129,22 @@
     tray.splice(at, 0, ...new Array(m).fill(k));
     commit(from, [], k, tray);
     G.sel = null;
-    after({ at, m });
-    fly(from, from.map((_, q) => slotSpot(at + q)), k);
+    after(travel({ k, from, slots: slotRun(at, m, 1) }));
   }
 
   function undo() {
     if (!G || G.done || !G.undo.length) return;
-    const [at, tray] = G.undo.pop();
+    // The same gems go back the way they came, a little quicker.
+    const [at, tray] = G.undo.pop(), gone = [], filled = [], was = G.tray;
+    for (let q = 0; q < at.length; q += 2) (at[q + 1] < 0 ? filled : gone).push(at[q]);
+    const k = gone.length ? at[1] : G.board[filled[0]], m = Math.max(gone.length, filled.length);
     for (let q = at.length - 2; q >= 0; q -= 2) G.board[at[q]] = at[q + 1];
     G.tray = tray; G.sel = null; G.moves--;
-    flights = []; landing.clear();
-    count(); drawTray(); hud(); need(); save();
+    count();
+    if (gone.length && filled.length) travel({ k, from: filled, to: gone, quick: true });
+    else if (gone.length) travel({ k, to: gone, slots: slotRun(was.lastIndexOf(k), m, -1), was, quick: true });
+    else travel({ k, from: filled, slots: slotRun(tray.lastIndexOf(k) - m + 1, m, 1), quick: true });
+    drawTray(); hud(); need(); save();
   }
 
   function pick(sel) { G.sel = sel; drawTray(); need(); }
@@ -180,7 +186,7 @@
   }
   function tapTray(s) {
     if (!G || G.done) return;
-    const g = s < G.tray.length ? G.tray[s] : -1, sel = G.sel;
+    const c = s < shown.length ? shown[s] : -1, g = c >= 0 && inTray(c) ? c : -1, sel = G.sel;   // what's seen there now
     // With gems just picked up, anywhere on the tray takes them. Ones left over from a move only go on an
     // empty part, so a tap on a gem in the tray still picks that up.
     if (sel && sel.cells && (g < 0 || (free() && !sel.rest))) { setAside(); return; }
@@ -191,18 +197,20 @@
   // ---------- top bar and tray ----------
   let gemSrc = {};
   function gemURL(hex) { return gemSrc[hex] || (gemSrc[hex] = ART.octa(hex, 96).toDataURL('image/png')); }
-  // fresh: the gems that have just arrived, { at, m }, which drop in one after another
-  function drawTray(fresh) {
+  // What each slot shows. While gems leave for the picture the others keep their places, and close up
+  // once the last has gone; gems on their way in each show as they land.
+  let shown = [], packing = null, arriving = new Map();
+  function drawTray() {
     if (!G) { slotsEl.innerHTML = ''; return; }
     if (slotsEl.children.length !== G.slots) {
       slotsEl.innerHTML = Array.from({ length: G.slots }, (_, s) => `<button type="button" class="slot" data-s="${s}"></button>`).join('');
     }
-    const used = G.tray.length;
+    shown = packing ? packing.slots : G.tray;
     [...slotsEl.children].forEach((b, s) => {
-      const g = s < used ? G.tray[s] : -1, cur = g >= 0 ? String(g) : '', isNew = fresh && s >= fresh.at && s < fresh.at + fresh.m;
-      if ((b.dataset.g || '') !== cur || isNew) {
+      const g = s < shown.length ? shown[s] : -1, wait = arriving.get(s) || 0, cur = g >= 0 ? g + (wait ? '+' : '') : '';
+      if ((b.dataset.g || '') !== cur) {
         b.innerHTML = g >= 0 ? `<img alt="" class="${pale(D.palette[g].hex) ? 'pale' : ''}" src="${gemURL(D.palette[g].hex)}">` : '';
-        if (isNew) { b.firstChild.classList.add('drop'); b.firstChild.style.animationDelay = (calm ? 0 : FLY - 90 + lag(s - fresh.at, fresh.m)) + 'ms'; }
+        if (wait) { b.firstChild.classList.add('due'); b.firstChild.style.animationDelay = Math.round(wait) + 'ms'; }
         b.dataset.g = cur;
       }
       b.classList.toggle('on', !!(G.sel && G.sel.tray && g === G.sel.k));
@@ -227,32 +235,60 @@
   // ---------- the view: cs is the size of one square in CSS pixels, ox/oy where the picture starts ----------
   let W = 0, H = 0, dpr = 1, cs = 10, ox = 0, oy = 0, fitCs = 10, maxCs = 60;
   let tween = null, celebrate = null;
-  let raf = 0;
+  let raf = 0, skyX = 0, skyY = 0;   // skyX/skyY: where the board is on the page
 
   // ---------- gems on the move ----------
-  // Flights are only for show: the board already has the gem. landing says when a square's gem has arrived.
-  const FLY = 260, SHAKE = 320;
-  let flights = [];
-  const landing = new Map();
-  const lag = (q, m) => q * Math.min(16, 220 / m);
-  // Where a tray slot is, in canvas pixels.
-  function slotSpot(s) {
-    const b = slotsEl.children[s], r = cv.getBoundingClientRect();
-    if (!b) return { x: W / 2, y: H };
-    const q = b.getBoundingClientRect();
-    return { x: q.left - r.left + q.width / 2, y: q.top - r.top + q.height / 2 };
+  // Gems travel one after another, nearest first, in a stream. It's only for show: the board and tray
+  // already hold the result, so taps never have to wait. Until its turn a gem is seen where it was
+  // (leaving), and its new square stays empty until it lands (landing). Flights are drawn on a sheet
+  // over the whole page, so they can cross from the picture to the tray.
+  const SHAKE = 320;
+  let flights = [], air = false;
+  const leaving = new Map(), landing = new Map(), sky = $('#sky'), sctx = sky.getContext('2d');
+  // Time between gems and time in the air. Big groups go quicker, so none takes much over two seconds.
+  function pace(m, quick) {
+    const gap = Math.min(quick ? 50 : 85, (quick ? 1000 : 1900) / m);
+    return { gap, air: clamp(gap * 2.4, 120, 200) };
   }
-  // from and to are squares or spots, one for each gem.
-  function fly(from, to, k) {
-    if (calm) return;
-    const t = now();
-    from.forEach((a, q) => {
-      const t0 = t + lag(q, from.length), b = to[q];
-      flights.push({ k, a, b, t0 });
-      if (typeof b === 'number') landing.set(b, t0 + FLY);
+  // m slots from s, going up or down: where each is on the page.
+  function slotRun(s, m, dir) {
+    return Array.from({ length: m }, (_, q) => {
+      const at = s + q * dir, b = slotsEl.children[at], r = b ? b.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight, width: cs, height: cs };
+      return { s: at, x: r.left + r.width / 2, y: r.top + r.height / 2, z: r.width };
     });
-    need();
   }
+  // Send gems of color k on their way: from squares, or from tray slots; to squares, or to tray slots.
+  // `was` is the tray before gems left it. Returns how long it takes.
+  function travel({ k, from, to, slots, was, quick }) {
+    settleTray();
+    if (calm) return 0;
+    const m = (from || to).length, p = pace(m, quick), t = now(), total = p.gap * (m - 1) + p.air;
+    // squares this move touches are done with any flight still on its way there
+    const touched = new Set([...(from || []), ...(to || [])]);
+    flights = flights.filter(f => !touched.has(f.b));
+    for (const i of touched) { leaving.delete(i); landing.delete(i); }
+    for (let q = 0; q < m; q++) {
+      const t0 = t + q * p.gap, a = from ? from[q] : slots[q], b = to ? to[q] : slots[q];
+      flights.push({ k, a, b, t0, air: p.air });
+      if (from) leaving.set(a, { t0, k });
+      if (to) landing.set(b, t0 + p.air); else arriving.set(b.s, t0 - t + p.air);
+    }
+    if (!from) {
+      const kept = was.slice();
+      for (const a of slots) kept[a.s] = -1;
+      packing = { slots: kept, timer: setTimeout(() => { packing = null; drawTray(); }, p.gap * (m - 1) + 60) };
+    }
+    need();
+    return total;
+  }
+  // The tray is about to change again: show it as it is, without what was still on its way there.
+  function settleTray() {
+    if (!packing && !arriving.size) return;
+    if (packing) clearTimeout(packing.timer);
+    packing = null;
+    if (arriving.size) { arriving.clear(); flights = flights.filter(f => typeof f.b === 'number'); }
+  }
+  function stopFlights() { settleTray(); flights = []; leaving.clear(); landing.clear(); }
 
   function sizeCanvas() {
     const r = board.getBoundingClientRect();
@@ -261,6 +297,7 @@
     W = Math.max(1, r.width); H = Math.max(1, r.height);
     dpr = Math.min(3, window.devicePixelRatio || 1);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    sky.width = Math.round(innerWidth * dpr); sky.height = Math.round(innerHeight * dpr); skyX = r.left; skyY = r.top;
     if (!G) { need(); return; }
     fitCs = Math.max(2, (Math.min(W, H) - 36) / G.n);
     maxCs = Math.max(fitCs * 1.5, 58);
@@ -348,6 +385,7 @@
         const i = r * n + c, k = D.cells[i], x = ox + c * cs, x0 = edge(x);
         let g = G.board[i];
         if (landing.has(i)) { if (t < landing.get(i)) g = -1; else landing.delete(i); }
+        if (leaving.has(i)) { if (t < leaving.get(i).t0) g = leaving.get(i).k; else leaving.delete(i); }
         // the square's own color, seen around the gem's cut corners
         ctx.fillStyle = look[k].tile; ctx.fillRect(x0, y0, edge(x + cs) - x0, y1 - y0);
         if (g >= 0 && !held.has(i)) { ctx.drawImage(look[g].gem, x, y, cs, cs); continue; }
@@ -359,23 +397,28 @@
     // Picked-up gems float over their squares and glimmer, a wave running through the patch.
     for (const i of held) {
       const c = i % n, r = Math.floor(i / n);
-      if (c < c0 || c > c1 || r < r0 || r > r1) continue;
+      if (c < c0 || c > c1 || r < r0 || r > r1 || landing.has(i)) continue;
       const wave = calm ? 1 : .5 + .5 * Math.sin(t / 210 - (c + r) * .55), g = look[G.board[i]];
       const x = ox + c * cs + sway, y = oy + r * cs - cs * (.1 + .12 * wave);
       ctx.drawImage(g.gem, x, y, cs, cs);
       ctx.globalAlpha = .4 + .6 * wave; ctx.drawImage(g.lit, x, y, cs, cs); ctx.globalAlpha = 1;
     }
-    if (flights.length) {
-      const spot = p => typeof p === 'number' ? { x: ox + (p % n + .5) * cs, y: oy + (Math.floor(p / n) + .5) * cs } : p;
-      flights = flights.filter(f => t < f.t0 + FLY);
-      for (const f of flights) {
-        const e = ease(clamp((t - f.t0) / FLY, 0, 1)), a = spot(f.a), b = spot(f.b);
-        ctx.drawImage(look[f.k].gem, a.x + (b.x - a.x) * e - cs / 2, a.y + (b.y - a.y) * e - cs / 2, cs, cs);
-      }
-      again = true;
-    }
+    if (flights.length || air) { drawFlights(t); again = true; }
     if (celebrate) again = drawCelebration(t) || again;
     if (again) need();
+  }
+
+  function drawFlights(t) {
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sctx.clearRect(0, 0, innerWidth, innerHeight);
+    flights = flights.filter(f => t < f.t0 + f.air);
+    air = flights.length > 0;
+    const n = G.n, spot = p => typeof p === 'number' ? { x: skyX + ox + (p % n + .5) * cs, y: skyY + oy + (Math.floor(p / n) + .5) * cs, z: cs } : p;
+    for (const f of flights) {
+      if (t < f.t0 && typeof f.a === 'number') continue;   // still on its square
+      const e = ease(clamp((t - f.t0) / f.air, 0, 1)), a = spot(f.a), b = spot(f.b), z = a.z + (b.z - a.z) * e;
+      sctx.drawImage(look[f.k].gem, a.x + (b.x - a.x) * e - z / 2, a.y + (b.y - a.y) * e - z / 2, z, z);
+    }
   }
 
   function drawCelebration(t) {
@@ -405,14 +448,18 @@
     return r * G.n + c;
   }
 
-  function finish() {
+  function finish(ms) {
+    const g = G;
     G.done = true; G.sel = null;
-    markDone(); save(); hud();
-    fitView(true);
-    const stars = [];
-    for (let k = 0; k < 26; k++) stars.push({ x: Math.random(), y: Math.random(), d: Math.random() * .6 });
-    celebrate = { t0: now() + 600, stars };
-    need();
+    markDone(); save();
+    setTimeout(() => {
+      if (G !== g) return;
+      hud(); fitView(true);
+      const stars = [];
+      for (let k = 0; k < 26; k++) stars.push({ x: Math.random(), y: Math.random(), d: Math.random() * .6 });
+      celebrate = { t0: now() + 350, stars };
+      need();
+    }, ms + 60);
   }
 
   // ---------- touch, mouse and pinch: one finger moves the picture or taps, two fingers zoom ----------
@@ -593,5 +640,5 @@
     } catch (e) { /* not allowed here */ }
   }
 
-  window.__sort = { get state() { return G; }, get grid() { return D; }, get wrong() { return wrong; }, start, tapSquare, tapTray, undo, get view() { return { cs, ox, oy, W, H, fitCs }; } };
+  window.__sort = { get state() { return G; }, get busy() { return flights.length; }, get shown() { return shown; }, get grid() { return D; }, get wrong() { return wrong; }, start, tapSquare, tapTray, undo, get view() { return { cs, ox, oy, W, H, fitCs }; } };
 })();
